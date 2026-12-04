@@ -26,8 +26,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); p.stop()"
 
 COPY . /app
-COPY ingestion/prefect/cleanup_crontab /etc/cron.d/cleanup_crontab
-RUN chmod 0644 /etc/cron.d/cleanup_crontab && crontab /etc/cron.d/cleanup_crontab
+COPY ingestion/prefect/cleanup_crontab /opt/cleanup_crontab
+RUN chmod 0644 /opt/cleanup_crontab && crontab /opt/cleanup_crontab
 
 ENV PYTHONPATH=/app
 ENV DBT_PROFILES_DIR=/app/ingestion/dbt/profiles

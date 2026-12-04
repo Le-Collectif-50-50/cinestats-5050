@@ -2,7 +2,7 @@
 
 **Owner:** Nicolas Revel
 
-**Dernière révision:** 2026-11-16
+**Dernière révision:** 2026-12-04
 
 **Status:** active
 
@@ -16,6 +16,7 @@
 | 4 | 2026-11-13 | Joel Teixeira | Dépendance libatomic1 persistante dans l'image Prefect et contrôle du démarrage du pilote Playwright au build. Déploiement Allociné manuel et retrait des indications de scraping Mubi planifié. Quatre déploiements au démarrage, ingestion sans scraping et limites manuelles des scrapers. Diagnostic des timeouts casting Allociné (issue 50), isolation du navigateur et procédure de reprise. |
 | 5 | 2026-11-16 | Joel Teixeira | Reprise automatique de Prefect après reboot de sécurité, attente de l'API et procédure de contrôle après redémarrage (issue 71). |
 | 6 | 2026-11-16 | Joel Teixeira | Cinquième déploiement manuel de matching MUBI/TMDB et préparation de ses tables ops. |
+| 7 | 2026-12-04 | Joel Teixeira | Purge compatible Prefect 3.8.7, CLI en simulation par défaut, transactions par lots et cron en suppression explicite après simulation et sauvegarde vérifiée. |
 
 Déploiement de la stack d'ingestion (Prefect, dbt, scrapers, Airbyte) sur le VPS `data` (Canada, 4 vCPU / 8 Go). Le [runbook de setup ingestion](ingestion-runbook-infra-setup-dbt-core-airbyte-remote-postgres.md) décrit le parcours général ; celui-ci consigne les adaptations du VPS. Pour une livraison des changements fusionnés, utiliser explicitement `origin/main` comme indiqué ci-dessous.
 
@@ -172,6 +173,118 @@ sudo docker compose exec -T prefect-worker python -c 'from playwright.sync_api i
 ```
 
 Ce contrôle ne scrape aucun film et ne valide pas une ingestion complète.
+
+### Vérifier la rétention Prefect sans suppression
+
+`ingestion/prefect/cleanup_prefect_runs.py` est validé pour **Prefect 3.8.7**.
+Le script refuse une autre version et n'utilise aucun client susceptible de
+démarrer un serveur temporaire. Par défaut, il effectue uniquement des lectures.
+Il ne crée ni ne migre la base. Les sorties JSON vont au terminal ou au journal
+cron ; aucun export de résultats n'est créé par le script.
+
+Depuis `~/cinestats-data/ingestion`, simuler la rétention de 14 jours :
+
+```bash
+sudo docker compose exec -T prefect-server /usr/local/bin/python \
+  /app/ingestion/prefect/cleanup_prefect_runs.py --dry-run --days 14
+```
+
+Le bilan indique le seuil UTC, les runs, tâches et logs éligibles, les logs
+orphelins anciens et les suppressions effectuées (zéro en simulation).
+Le délai porte sur la **fin** du run, pas sur son démarrage. Seuls les états
+`COMPLETED`, `FAILED`, `CANCELLED` et `CRASHED` sont éligibles. Les runs sans
+date de fin, actifs, récents, ainsi que ceux contenant une tâche active,
+récente ou sans date de fin sont conservés. Un parent ayant encore un sous-flow
+est conservé ; les anciens sous-flows sont traités avant leurs parents.
+Les compteurs de simulation décrivent les feuilles actuellement éligibles :
+des parents peuvent devenir éligibles après suppression de leurs enfants.
+
+La suppression exige `--apply`. Chaque transaction traite au plus `--batch-size`
+runs (100 par défaut), avec au plus `--max-batches` transactions (10 par défaut).
+Les logs associés et les tâches sont supprimés avec leurs runs, y compris les
+logs associés plus récents que le seuil. Une seconde boucle supprime les logs
+orphelins anciens, bornée par les mêmes paramètres, exprimés en logs.
+Les logs rattachés à une tâche existante sont préservés par cette seconde boucle.
+L'API Prefect libère les slots de concurrence ; les clés étrangères suppriment
+tâches et états. Une erreur annule le lot courant ; les lots déjà validés restent
+supprimés. Le script retourne un code non nul en cas d'échec.
+
+Avant toute suppression réelle : vérifier la simulation sur production, préparer
+une sauvegarde SQLite cohérente et choisir les limites du premier lot. Exemple
+de premier lot **à lancer uniquement après validation** :
+
+```bash
+sudo docker compose exec -T prefect-server /usr/local/bin/python \
+  /app/ingestion/prefect/cleanup_prefect_runs.py --apply --days 14 \
+  --batch-size 10 --max-batches 1
+```
+
+Le cron livré utilise **`--apply` à 02:00, heure du conteneur**. Ne l'installer
+qu'après simulation et sauvegarde SQLite cohérente vérifiée par
+`PRAGMA integrity_check`. Pour préparer un déploiement sans suppression,
+remplacer temporairement `--apply` par `--dry-run` dans la crontab avant installation.
+Le cron utilise le chemin Python absolu et un `PATH` explicite. Le Dockerfile installe cette
+crontab utilisateur depuis `/opt/cleanup_crontab`, sans doublon invalide dans
+`/etc/cron.d`. Une nouvelle image et une recréation du serveur sont nécessaires
+pour appliquer ces changements ; attendre les runs actifs avant cette opération.
+Le worker n'a pas besoin d'être redémarré pour cette seule correction.
+Le CLI reste en simulation lorsqu'aucune option n'est fournie. Le cron indique
+explicitement `--apply` ; vérifier cette différence lors d'une restauration.
+
+Contrôler la crontab, le processus cron et `/var/log/cleanup_prefect_runs.log`.
+Une simulation réussie doit afficher `status=ok`, `mode=dry-run` et des compteurs
+`deleted_*` à zéro. Un fichier SQLite ne rétrécit pas automatiquement après
+suppression ; ne pas lancer de `VACUUM` pendant une ingestion.
+
+#### Déploiement ciblé du 4 décembre 2026
+
+Le serveur utilise l'image `ric-prefect:3.8.7-cleanup-20261204`, également taggée
+`ric-prefect:3.8.7` pour conserver la configuration Compose. Elle dérive de
+l'image déjà installée, sans réinstaller les packages ; seuls la purge, sa
+crontab, leur Dockerfile source et les tests associés sont ajoutés ou remplacés.
+Le worker a été arrêté après contrôle des runs et de la file Metabase, puis
+redémarré après le remplacement du serveur. L'API est saine, le worker est
+`ONLINE` et les cinq déploiements sont présents.
+
+La sauvegarde SQLite cohérente, effectuée avant activation, est conservée sur
+`cinestats-data` dans :
+
+```text
+~/cinestats-data/backups/prefect-cleanup-20261204/prefect-before-cleanup.db
+```
+
+Son intégrité complète est valide (`PRAGMA integrity_check = ok`) et son
+SHA-256 est `766624951928e3161b5542f26950a35e43d9cb20a2d754a45b255d803fdb271c`.
+Le répertoire est privé (`700`), le fichier est en `600`. Une copie identique
+reste dans le volume Prefect, sous `/root/.prefect/backups/prefect-cleanup-20261204/`.
+La sauvegarde contient 14 393 flow runs, 51 task runs et 273 930 logs.
+
+Le cron réel a été vérifié avec une exécution ponctuelle le 4 décembre à
+12:45 UTC, bornée à dix runs : **10 flow runs et 100 logs supprimés**, aucune
+tâche supprimée. Les variations SQL correspondent au bilan ; les runs actifs
+préexistants sont conservés et `PRAGMA quick_check` retourne `ok`.
+L'entrée ponctuelle a ensuite été retirée. Seule demeure la purge quotidienne
+à **02:00 UTC**, avec rétention de 14 jours, 100 runs par transaction et
+10 transactions au maximum, puis une boucle bornée pour les logs orphelins.
+Le stock historique n'a pas été intégralement purgé par ce premier test.
+
+L'artefact source et son manifeste de checksums restent dans
+`~/cinestats-data/releases/prefect-cleanup-20261204/`. Le marqueur
+`~/cinestats-data/PREFECT_CLEANUP_PATCH_REF` identifie le correctif ciblé ;
+`DEPLOYED_REF` reste la référence du déploiement global précédent.
+L'image antérieure est conservée sous `ric-prefect:pre-cleanup-20261204`.
+Un retour à cette image n'annule pas les suppressions déjà effectuées : une
+restauration de la sauvegarde doit se faire hors ligne, serveur et worker
+arrêtés, après conservation de l'état courant.
+
+Tests sur une base SQLite temporaire utilisant les migrations Prefect 3.8.7 :
+
+```bash
+python -m unittest discover -s tests/ingestion -p test_prefect_cleanup.py
+```
+
+Installer préalablement les dépendances de l'image Prefect dans l'environnement
+de test ; elles sont distinctes du verrou Poetry racine.
 
 ## 5. Accéder à l'interface
 
