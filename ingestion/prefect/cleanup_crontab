@@ -1,1 +1,5 @@
-0 2 * * * python /app/ingestion/prefect/cleanup_prefect_runs.py >> /var/log/cleanup_prefect_runs.log 2>&1
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+# Crontab utilisateur installé par le Dockerfile, pas un fichier /etc/cron.d.
+# Activer uniquement après simulation et sauvegarde SQLite vérifiée.
+0 2 * * * /usr/local/bin/python /app/ingestion/prefect/cleanup_prefect_runs.py --apply >> /var/log/cleanup_prefect_runs.log 2>&1
