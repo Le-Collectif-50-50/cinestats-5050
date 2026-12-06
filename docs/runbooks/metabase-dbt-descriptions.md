@@ -53,6 +53,16 @@ Ils vérifient l’ordre build/publication, l’absence de publication après é
 du build ou phase 1 seule, les reprises sans cache, la conservation des artefacts
 et l’absence de reconstruction après une panne de documentation.
 
+Le job **dbt-descriptions** du workflow [dbt lineage](../../.github/workflows/dbt-lineage.yml)
+exécute les trois suites spécifiques sur les PR : API Metabase simulée (18 tests),
+branchement Prefect (8 tests) et macro PostgreSQL (5 tests). Le job utilise Python
+3.12, les versions dbt/Prefect du worker et des binaires PostgreSQL 16 locaux.
+Le cluster et les données de test sont créés dans un dossier temporaire, sans
+secret ni accès staging/production. La présence des binaires est vérifiée avant
+les tests pour empêcher que la suite d’intégration soit silencieusement ignorée.
+Ce job échoue normalement en cas d’erreur ; il n’utilise pas le mode d’observation
+des contrôles qualité dbt existants.
+
 ## Publication par dbt sans reconstruction
 
 La macro [publish_descriptions](../../ingestion/dbt/macros/publish_descriptions.sql)
@@ -243,4 +253,4 @@ des descriptions existantes.
 
 | # | Date | Auteur | Observations |
 | --- | --- | --- | --- |
-| 1 | 2026-12-06 | Joel Teixeira | Publication automatique après phase dbt 2 réussie, reprises indépendantes, commandes manuelles et vérification des deux connexions Metabase sans nouveaux droits. |
+| 1 | 2026-12-06 | Joel Teixeira | Publication automatique après phase dbt 2 réussie, reprises indépendantes, vérification des deux connexions et exécution des trois suites spécifiques dans la CI, sans nouveaux droits. |
