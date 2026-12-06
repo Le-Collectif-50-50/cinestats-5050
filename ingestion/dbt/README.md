@@ -33,7 +33,7 @@
 | 15 | 2026-11-16 | Joel Teixeira | Vue ops de couverture Mubi et dashboard de suivi CNC (#83). |
 | 16 | 2026-11-18 | Joel Teixeira | Préservation des associations et libellés de genres manuels dans la colonne agrégée (#86), priorité des noms corrigés et prise en charge des personnes manuelles dans full_name (#90). |
 | 17 | 2026-11-23 | Joel Teixeira | Mapping des alias diffuseurs CNC, préservation des noms composés, déduplication et signalement des inconnus, validation des populations filtrées et explication des écarts legacy (#45). |
-| 18 | 2026-12-06 | Joel Teixeira | Descriptions de modèles, colonnes facultatives et contrôles de clés et relations en observation par défaut ; activation bloquante explicite après validation des modèles et données. Renfort des tests d’allocation film–pays et d’identité des affiches, sans changement SQL métier. Documentation des 50 modèles et 452 colonnes alignée sur le SQL ; seules les exceptions de clés et références restent ouvertes. |
+| 18 | 2026-12-06 | Joel Teixeira | Descriptions de modèles, colonnes facultatives et contrôles de clés et relations en observation par défaut ; activation bloquante explicite après validation des modèles et données. Renfort des tests d’allocation film–pays et d’identité des affiches, sans changement SQL métier. Documentation des 50 modèles et 452 colonnes alignée sur le SQL ; seules les exceptions de clés et références restent ouvertes. Publication automatique des commentaires après phase dbt 2 Prefect réussie, avec reprises indépendantes et sans reconstruction supplémentaire ; vérification des deux connexions Metabase et commandes manuelles. |
 
 Projet dbt Core exécuté depuis `prefect-worker`.
 
@@ -453,6 +453,20 @@ Après enregistrement, vérifier avec un compte non Ops l'absence de la collecti
 et le refus d'accès à son URL directe et à ses questions. Ces réglages exigent
 un administrateur ; la clé API Operations utilisée pour les dashboards ne peut
 pas lire ni modifier le graphe des permissions (HTTP 403).
+
+## Copier les descriptions dbt dans Metabase
+
+Le [runbook de copie des descriptions](../../docs/runbooks/metabase-dbt-descriptions.md)
+décrit la macro `publish_descriptions`, appelée automatiquement par Prefect après
+chaque phase dbt 2 réussie : publication de commentaires PostgreSQL par
+`dbt run-operation`, sans reconstruction supplémentaire, puis reprise par les
+synchronisations Metabase existantes des connexions 2 et 3. La tâche possède deux
+reprises indépendantes ; son échec ne relance pas le build réussi. La publication
+manuelle reste disponible. Le runbook décrit aussi la commande
+`infra/data/metabase-dbt-descriptions.py` : dry-run
+par défaut, pilote par table physique et `--apply` après validation. Elle utilise
+le manifest dbt et la connexion existante `cinestats-ops-db`, sur tous les schémas
+découverts. Seules les descriptions Metabase vides sont complétées.
 
 ## Suivre la qualité dbt dans Metabase
 

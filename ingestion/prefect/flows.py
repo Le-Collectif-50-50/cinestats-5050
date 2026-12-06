@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import json
 import os
 import re
 import socket
@@ -7,6 +8,7 @@ import shlex
 import subprocess
 import signal
 import threading
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +16,8 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import psycopg
-from prefect import flow, get_run_logger
+from prefect import flow, get_run_logger, task
+from prefect.cache_policies import NO_CACHE
 from prefect.client.orchestration import get_client
 from psycopg.rows import dict_row
 from pydantic import Field
@@ -1009,6 +1012,31 @@ def run_mubi_cnc_scraping(
         _mark_request_success(settings, request_id=request_uuid)
 
 
+@task(name="Publier les descriptions dbt", retries=2, retry_delay_seconds=10,
+      persist_result=False, cache_policy=NO_CACHE)
+def publish_dbt_descriptions() -> None:
+    """Publier uniquement les commentaires ; reprise indépendante du build dbt."""
+    database = os.environ.get("POSTGRES_DB", "").strip()
+    if not database:
+        raise ValueError("POSTGRES_DB requis pour publier les descriptions dbt")
+    # Ne pas remplacer les artefacts du build que le monitoring vient de lire.
+    with tempfile.TemporaryDirectory(prefix="ric-dbt-descriptions-") as temporary:
+        directory = Path(temporary)
+        _run(
+            [
+                "dbt", "run-operation", "publish_descriptions",
+                "--profile", "ric", "--project-dir", str(DBT_PROJECT_DIR),
+                "--profiles-dir", str(DBT_PROJECT_DIR / "profiles"),
+                "--target-path", str(directory / "target"),
+                "--log-path", str(directory / "logs"),
+                "--args", json.dumps({"expected_database": database, "apply": True}),
+            ],
+            step_name="Publier les descriptions dbt",
+            cwd=REPO_ROOT,
+            timeout_seconds=300,
+        )
+
+
 def _run_dbt_phase_2_step() -> None:
     _run(
         [
@@ -1024,6 +1052,15 @@ def _run_dbt_phase_2_step() -> None:
         step_name="Finaliser les donnees",
         cwd=REPO_ROOT,
     )
+    try:
+        publish_dbt_descriptions()
+    except Exception:
+        # Le build a réussi : une panne de documentation ne doit pas provoquer
+        # sa reconstruction lors d'une reprise de la demande d'ingestion.
+        get_run_logger().exception(
+            "Données finalisées ; publication des descriptions échouée après reprises. "
+            "Relancer uniquement dbt run-operation publish_descriptions."
+        )
 
 
 @flow(
