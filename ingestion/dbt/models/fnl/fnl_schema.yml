@@ -2,6 +2,10 @@ version: 2
 
 models:
   - name: fnl_films
+    config:
+      meta:
+        quality:
+          primary_key: [film_id]
     description: >
       Table finale des films constituant la table centrale de Cinéstats 50/50. 
       Consolide les données CNC, Allociné et le financement français pour permettre 
@@ -12,12 +16,6 @@ models:
         tests:
           - not_null
           - unique
-      - name: allocine_id
-        description: "Identifiant du film sur Allociné."
-      - name: mubi_id
-        description: "Identifiant du film sur Mubi."
-      - name: tmdb_id
-        description: "Identifiant du film sur TMDB."
       - name: cnc_visa
         description: "Visa d'exploitation CNC du film."
         tests:
@@ -39,8 +37,6 @@ models:
         description: "Tranche de budget du film (ex: petit, moyen, grand budget)."
       - name: genre
         description: "Genres scrapés et ajoutés manuellement, avec les libellés corrigés, concaténés par virgule et dédupliqués."
-      - name: genre_category
-        description: "Genre cinématographique du film."
       - name: broadcasters
         description: "Chaîne texte des diffuseurs TV associés au film, séparés par une virgule."
       - name: is_french_financed
@@ -48,34 +44,62 @@ models:
       - name: has_parity_bonus
         description: "Vrai si le film a bénéficié du bonus parité CNC, récompensant les productions respectant l'égalité femmes-hommes."
       - name: has_eof
-        description: "Vrai si le film bénéficie du soutien EOF (Europa Organisation des Films)."
-      - name: has_sofica_funding
-        description: "Vrai si le film a été financé par une SOFICA (Société de Financement du Cinéma et de l'Audiovisuel)."
+        description: "Indicateur EOF transmis depuis la source CNC ; OUI donne vrai, NON donne faux, les autres valeurs restent nulles."
+      - name: has_sofica
+        description: "Indicateur de financement SOFICA transmis depuis la source CNC."
       - name: has_tax_credit
         description: "Vrai si le film bénéficie d'un crédit d'impôt cinéma."
       - name: has_regional_funding
         description: "Vrai si le film a reçu une aide financière d'une collectivité régionale."
       - name: filmography_rank
-        description: "Chaîne texte des rangs catégorisés des réalisateurs dans leur filmographie."
+        description: "Catégorie de rang du premier réalisateur, transmise depuis int_cnc_films ; les autres réalisateurs ne sont pas exposés."
       - name: has_asr
-        description: "Vrai si le film bénéficie de l'aide sélective à la réalisation (ASR) du CNC."
+        description: "Indicateur ASR transmis depuis la source CNC."
 
   - name: fnl_film_country_budget_allocation
+    config:
+      meta:
+        quality:
+          primary_key: [film_country_budget_allocation_id]
+          foreign_keys:
+            film_id:
+              model: fnl_films
+              column: film_id
+              nullable: false
     description: >
       Table finale de la répartition du financement des films par pays de coproduction. 
-      Permet d'analyser la dimension internationale des productions.
+      Une ligne par couple film × pays après corrections d’allocation ;
+      l’identifiant technique d’origine est conservé même si ce couple change.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [film_id, country_id]
+          config:
+            severity: "{{ 'error' if env_var('DBT_QUALITY_ENFORCEMENT', 'advisory') == 'blocking' else 'warn' }}"
+            meta:
+              quality:
+                follows_enforcement_mode: true
     columns:
       - name: film_country_budget_allocation_id
-        description: "Identifiant unique de la ligne (couple film × pays)."
+        description: "UUID technique du couple film × pays avant corrections ; conservé lorsque le film ou le pays est corrigé."
         tests:
           - not_null
           - unique
       - name: film_id
-        description: "Identifiant du film associé."
+        description: "Identifiant du film associé, après application des corrections d’allocation."
         tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('fnl_films')
+                field: film_id
+              config:
+                severity: "{{ 'error' if env_var('DBT_QUALITY_ENFORCEMENT', 'advisory') == 'blocking' else 'warn' }}"
+                meta:
+                  quality:
+                    follows_enforcement_mode: true
       - name: country_id
-        description: "Identifiant du pays de coproduction."
+        description: "Identifiant de pays issu du libellé CNC normalisé, ou remplacé par une correction d’allocation. Aucun référentiel dbt complet des pays n’est actuellement disponible."
         tests:
           - not_null
       - name: country_name
@@ -86,6 +110,10 @@ models:
         description: "Part du financement apportée par ce pays, exprimée en pourcentage du budget total du film."
 
   - name: fnl_credit_holders
+    config:
+      meta:
+        quality:
+          primary_key: [credit_holder_id]
     description: >
       Table finale des personnes et entités créditées sur les films, avec leur genre.
       Référentiel central des credit holders pour l'analyse des inégalités de
@@ -112,6 +140,23 @@ models:
         description: "Date de naissance de la personne créditée."
 
   - name: fnl_film_credits
+    config:
+      meta:
+        quality:
+          primary_key: [film_id, role_id, credit_holder_id]
+          foreign_keys:
+            film_id:
+              model: fnl_films
+              column: film_id
+              nullable: false
+            role_id:
+              model: fnl_role
+              column: role_id
+              nullable: false
+            credit_holder_id:
+              model: fnl_credit_holders
+              column: credit_holder_id
+              nullable: false
     description: >
       Table finale associant chaque film à ses personnes créditées et au rôle occupé.
       Inclut les ajouts manuels du gsheet, sans supprimer les crédits existants.
@@ -144,6 +189,10 @@ models:
                 field: credit_holder_id
 
   - name: fnl_role
+    config:
+      meta:
+        quality:
+          primary_key: [role_id]
     description: >
       Table finale référençant les rôles occupés sur les productions cinématographiques,
       avec leur libellé inclusif et leur statut de rôle clé, utilisés pour l'analyse
@@ -164,6 +213,19 @@ models:
         description: "Indique si le rôle est considéré comme un rôle clé (ex: réalisateur·rice, scénariste, directeur·rice de la photographie) pour l'analyse des inégalités."
 
   - name: fnl_film_genre
+    config:
+      meta:
+        quality:
+          primary_key: [film_id, genre_id]
+          foreign_keys:
+            film_id:
+              model: fnl_films
+              column: film_id
+              nullable: false
+            genre_id:
+              model: fnl_genre
+              column: genre_id
+              nullable: false
     description: "Table finale associant chaque film à ses genres cinématographiques, incluant les ajouts manuels sans remplacer les associations scrapées."
     columns:
       - name: film_id
@@ -184,6 +246,10 @@ models:
                 field: genre_id
 
   - name: fnl_genre
+    config:
+      meta:
+        quality:
+          primary_key: [genre_id]
     description: "Table finale référençant les genres cinématographiques, après application des corrections manuelles du gsheet."
     columns:
       - name: genre_id

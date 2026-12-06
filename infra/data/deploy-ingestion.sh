@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
 # Copie la stack ingestion (airbyte/, dbt/, prefect/, scraping/) sur le VPS data,
-# épinglée sur un commit de la branche analytics, avec la surcharge compose du VPS.
+# épinglée sur le commit sélectionné, avec la surcharge compose du VPS.
 # Ne démarre aucun service : voir docs/runbooks/stack-data.md pour la suite.
 #
-# Usage : infra/data/deploy-ingestion.sh [ref-git]   (défaut : origin/analytics/dbt_airbyte_setup)
+# Usage : infra/data/deploy-ingestion.sh [ref-git]   (défaut : origin/main)
 # Variable : DATA_HOST = alias SSH du VPS data (défaut : cinestats-data)
 # Rejouable : le .env du serveur n'est jamais écrasé.
 
 set -euo pipefail
 
 HOST="${DATA_HOST:-cinestats-data}"
-REF="${1:-origin/analytics/dbt_airbyte_setup}"
+REF="${1:-origin/main}"
 REMOTE_DIR=cinestats-data
 
 cd "$(git rev-parse --show-toplevel)"
 SHA="$(git rev-parse --verify --quiet "$REF^{commit}")" || { echo "Référence introuvable : $REF" >&2; exit 1; }
 git cat-file -e "$SHA:ingestion/docker-compose.yml" 2>/dev/null \
   || { echo "$REF ne contient pas ingestion/ : mauvaise branche ?" >&2; exit 1; }
+# Contrôle qualité en observation par défaut, avant toute connexion au VPS.
+python3 scripts/require_dbt_ci.py "$SHA"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

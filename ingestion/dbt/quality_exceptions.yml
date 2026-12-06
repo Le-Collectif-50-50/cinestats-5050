@@ -1,0 +1,243 @@
+# Dette initiale du 2026-12-06. Documentation corrigée ; contrôles en observation par défaut.
+version: 1
+owner: Joel Teixeira
+expires_on: '2027-01-31'
+allowed_warnings:
+  test.ric.film_credits_unmatched_review: Avertissement métier existant, suivi dans Metabase.
+  test.ric.cnc_broadcasters_unrecognized_review: Avertissement métier existant, suivi dans Metabase.
+  test.ric.unique_int_id_matching_allocine_id.2b2ea19b7e: Avertissement métier existant, suivi dans Metabase.
+  test.ric.not_null_int_id_matching_allocine_id.77d0506f87: Avertissement métier existant, suivi dans Metabase.
+  test.ric.unique_int_id_matching_mubi_id.0975632c02: Avertissement métier existant, suivi dans Metabase.
+  test.ric.not_null_int_id_matching_mubi_id.67b22f6882: Avertissement métier existant, suivi dans Metabase.
+  test.ric.unique_int_id_matching_tmdb_id.dfc98ba6ba: Avertissement métier existant, suivi dans Metabase.
+  test.ric.not_null_int_id_matching_tmdb_id.49f541dcf0: Avertissement métier existant, suivi dans Metabase.
+required_tests:
+- test.ric.accepted_values_int_cnc_broadcasters_broadcaster_type__paid__free.64f8509424
+- test.ric.allocine_rejection_evidence_exists
+- test.ric.allocine_rejections_not_active
+- test.ric.allocine_rejections_unique
+- test.ric.cnc_broadcaster_aliases_unambiguous
+- test.ric.cnc_broadcasters_normalization
+- test.ric.cnc_broadcasters_unrecognized_review
+- test.ric.film_credits_unmatched_review
+- test.ric.fnl_film_credits_unique_association
+- test.ric.fnl_film_genre_unique_association
+- test.ric.fnl_film_posters_film_identity
+- test.ric.fnl_manual_credit_holders_preserved
+- test.ric.fnl_manual_film_credits_preserved
+- test.ric.fnl_manual_film_genres_preserved
+- test.ric.int_fix_film_credits_unique_association
+- test.ric.int_fix_film_genres_unique_association
+- test.ric.not_null_allocine_association_rejections_allocine_id.a617c247b9
+- test.ric.not_null_allocine_association_rejections_evidence_record_hash.78a85f0cbc
+- test.ric.not_null_allocine_association_rejections_evidence_run_id.a7be9bb59d
+- test.ric.not_null_allocine_association_rejections_reason.479efc41c0
+- test.ric.not_null_allocine_association_rejections_reviewed_at.2fa8d709aa
+- test.ric.not_null_allocine_association_rejections_reviewed_by.9e45f401b0
+- test.ric.not_null_allocine_association_rejections_source_record_id.5a4df33001
+- test.ric.not_null_allocine_association_rejections_source_url.91cb51d22a
+- test.ric.not_null_allocine_association_rejections_visa_number.d6bb803b9a
+- test.ric.not_null_cnc_broadcaster_aliases_alias_pattern.db8fccd982
+- test.ric.not_null_cnc_broadcaster_aliases_broadcaster_name.1a9c9de150
+- test.ric.not_null_cnc_broadcaster_aliases_is_excluded.4ee934000c
+- test.ric.not_null_cnc_broadcaster_aliases_priority.5182203711
+- test.ric.not_null_fnl_credit_holders_credit_holder_id.d6650a01eb
+- test.ric.not_null_fnl_film_country_budget_allocation_country_id.ca1ad644da
+- test.ric.not_null_fnl_film_country_budget_allocation_country_name.0c694a51bc
+- test.ric.not_null_fnl_film_country_budget_allocation_film_country_budget_allocation_id.30e48f9942
+- test.ric.not_null_fnl_film_country_budget_allocation_film_id.210bd647f1
+- test.ric.not_null_fnl_film_credits_credit_holder_id.da92690107
+- test.ric.not_null_fnl_film_credits_film_id.d405b76f41
+- test.ric.not_null_fnl_film_credits_role_id.f6cf9c5e46
+- test.ric.not_null_fnl_film_genre_film_id.2b714a2805
+- test.ric.not_null_fnl_film_genre_genre_id.d101b601dc
+- test.ric.not_null_fnl_film_posters_cnc_visa.af9d5f80b9
+- test.ric.not_null_fnl_film_posters_film_id.c7f193f282
+- test.ric.not_null_fnl_film_posters_poster_url.d51362922a
+- test.ric.not_null_fnl_films_cnc_visa.2a950acd16
+- test.ric.not_null_fnl_films_film_id.9ef4577e36
+- test.ric.not_null_fnl_films_movie_name.bd14c2a953
+- test.ric.not_null_fnl_genre_genre_id.c9660d663e
+- test.ric.not_null_fnl_genre_genre_name.42205b7dbf
+- test.ric.not_null_fnl_role_role_id.bb19b8e5bd
+- test.ric.not_null_fnl_role_role_name.67d6b806fd
+- test.ric.not_null_int_cnc_broadcasters_broadcaster_name.66e901cd8e
+- test.ric.not_null_int_cnc_broadcasters_source_value.760cbe05dc
+- test.ric.not_null_int_cnc_broadcasters_token.f72542b12e
+- test.ric.not_null_int_film_country_budget_allocation_cnc_visa.324b1063ba
+- test.ric.not_null_int_film_country_budget_allocation_country_name.19d314b9ae
+- test.ric.not_null_int_film_country_budget_allocation_film_country_budget_allocation_id.47cc516bb0
+- test.ric.not_null_int_film_country_budget_allocation_film_id.8db0641367
+- test.ric.not_null_int_fix_award_nomination_award_nomination_id.736004f4e1
+- test.ric.not_null_int_fix_countries_id.6ccc59f36c
+- test.ric.not_null_int_fix_credit_holders_id.2556e661df
+- test.ric.not_null_int_fix_festival_awards_id.036f8a397b
+- test.ric.not_null_int_fix_festivals_id.040c998143
+- test.ric.not_null_int_fix_film_country_budget_allocation_film_country_budget_allocation_id.a31688aebb
+- test.ric.not_null_int_fix_film_credits_credit_holder_id.860cafe5d1
+- test.ric.not_null_int_fix_film_credits_film_id.02a3813771
+- test.ric.not_null_int_fix_film_credits_role_id.2aa65bf319
+- test.ric.not_null_int_fix_film_genres_film_id.a4803798bb
+- test.ric.not_null_int_fix_film_genres_genre_id.622d668700
+- test.ric.not_null_int_fix_genres_id.6dcbcebb93
+- test.ric.not_null_int_fix_roles_id.6c5e4d212a
+- test.ric.not_null_int_id_matching_allocine_id.77d0506f87
+- test.ric.not_null_int_id_matching_cnc_name.8c53096542
+- test.ric.not_null_int_id_matching_cnc_visa.cfbdd9eac6
+- test.ric.not_null_int_id_matching_film_id.e0153de23f
+- test.ric.not_null_int_id_matching_mubi_id.67b22f6882
+- test.ric.not_null_int_id_matching_tmdb_id.49f541dcf0
+- test.ric.not_null_stg_allocine_films_extracted_ts.a59c321ae2
+- test.ric.not_null_stg_allocine_films_source_record_id.91b8b22779
+- test.ric.not_null_stg_cnc_films_cnc_visa.abda9881b7
+- test.ric.not_null_stg_credit_holders_genre_full_name.1e33e049c1
+- test.ric.not_null_stg_fix_award_nomination_award_nomination_id.a2ad4457d8
+- test.ric.not_null_stg_fix_countries_id.cb37d523ec
+- test.ric.not_null_stg_fix_credit_holders_id.fa48ac6a82
+- test.ric.not_null_stg_fix_festival_awards_id.6dedd61525
+- test.ric.not_null_stg_fix_festivals_id.4f0c8b8df8
+- test.ric.not_null_stg_fix_film_country_budget_allocation_film_country_budget_allocation_id.4ae2bbb514
+- test.ric.not_null_stg_fix_genres_id.4439ef32f3
+- test.ric.not_null_stg_fix_roles_id.af8eba25a5
+- test.ric.not_null_stg_id_matching_cnc_name.ccebdf20da
+- test.ric.not_null_stg_id_matching_cnc_visa.4a9fbaf0bb
+- test.ric.not_null_stg_mubi_festival_films_extracted_at.779a9922d2
+- test.ric.not_null_stg_mubi_festival_films_film_link.389bdf796e
+- test.ric.not_null_stg_mubi_film_awards_extracted_at.af0819f8d5
+- test.ric.not_null_stg_mubi_film_awards_film_link.fdee7522fc
+- test.ric.not_null_v_allocine_pipeline_status_extracted_date.fe8e863126
+- test.ric.not_null_v_allocine_pipeline_status_extracted_hour.fb4b37a8db
+- test.ric.not_null_v_allocine_pipeline_status_extracted_ts.958d7f5913
+- test.ric.not_null_v_allocine_pipeline_status_source_record_id.25626fdb9a
+- test.ric.relationships_fnl_film_country_budget_allocation_film_id__film_id__ref_fnl_films_.f99164a397
+- test.ric.relationships_fnl_film_credits_credit_holder_id__credit_holder_id__ref_fnl_credit_holders_.6ee020598b
+- test.ric.relationships_fnl_film_credits_film_id__film_id__ref_fnl_films_.3b719a974e
+- test.ric.relationships_fnl_film_credits_role_id__role_id__ref_fnl_role_.f7345ccb28
+- test.ric.relationships_fnl_film_genre_film_id__film_id__ref_fnl_films_.e5ac5ddcc0
+- test.ric.relationships_fnl_film_genre_genre_id__genre_id__ref_fnl_genre_.a24b1cc54c
+- test.ric.relationships_fnl_film_posters_film_id__film_id__ref_fnl_films_.5dc77b8aac
+- test.ric.stg_allocine_films_unique_visa
+- test.ric.unique_cnc_broadcaster_aliases_alias_pattern.f0673f0232
+- test.ric.unique_cnc_broadcaster_aliases_priority.8cab0a72dd
+- test.ric.unique_combination_fnl_film_country_budget_allocation_film_id__country_id.695b1d025a
+- test.ric.unique_fnl_credit_holders_credit_holder_id.4158fd47ab
+- test.ric.unique_fnl_film_country_budget_allocation_film_country_budget_allocation_id.0c1835f50d
+- test.ric.unique_fnl_film_posters_film_id.1b639ecbd1
+- test.ric.unique_fnl_films_cnc_visa.50cefa3209
+- test.ric.unique_fnl_films_film_id.198322e7bf
+- test.ric.unique_fnl_genre_genre_id.9056237579
+- test.ric.unique_fnl_role_role_id.be5c087324
+- test.ric.unique_int_film_country_budget_allocation_film_country_budget_allocation_id.0849ae862e
+- test.ric.unique_int_fix_award_nomination_award_nomination_id.91ad94f790
+- test.ric.unique_int_fix_countries_id.54e4fa5129
+- test.ric.unique_int_fix_credit_holders_id.2ecca5fb03
+- test.ric.unique_int_fix_festival_awards_id.ffc97315a3
+- test.ric.unique_int_fix_festivals_id.d4e35bf09a
+- test.ric.unique_int_fix_film_country_budget_allocation_film_country_budget_allocation_id.fb39b2e0c3
+- test.ric.unique_int_fix_genres_id.e4ffc632db
+- test.ric.unique_int_fix_roles_id.f864a8f10f
+- test.ric.unique_int_id_matching_allocine_id.2b2ea19b7e
+- test.ric.unique_int_id_matching_cnc_visa.62d27c0225
+- test.ric.unique_int_id_matching_film_id.6ad7feacb6
+- test.ric.unique_int_id_matching_mubi_id.0975632c02
+- test.ric.unique_int_id_matching_tmdb_id.dfc98ba6ba
+- test.ric.unique_stg_id_matching_cnc_visa.6fc1fe63e4
+exceptions:
+  foreign_key:model.ric.allocine_rejected_credits:credit_holder_id: Référence SQL préexistante désormais documentée ; cible
+    et contrôle à qualifier avant activation.
+  foreign_key:model.ric.allocine_rejected_credits:role_id: Référence SQL préexistante désormais documentée ; cible et contrôle
+    à qualifier avant activation.
+  foreign_key:model.ric.film_credits_unmatched:credit_holder_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.film_credits_unmatched:role_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.fnl_film_country_budget_allocation:country_id: 'Aucun référentiel dbt complet des pays : int_fix_countries
+    porte seulement les corrections. Définir une cible exhaustive avant d’activer une relation.'
+  foreign_key:model.ric.int_allocine_films:film_id: Référence SQL préexistante désormais documentée ; cible et contrôle à
+    qualifier avant activation.
+  foreign_key:model.ric.int_cnc_films:film_id: Référence SQL préexistante désormais documentée ; cible et contrôle à qualifier
+    avant activation.
+  foreign_key:model.ric.int_credit_holders_role:credit_holder_id: Référence SQL préexistante désormais documentée ; cible
+    et contrôle à qualifier avant activation.
+  foreign_key:model.ric.int_credit_holders_role:film_id: Référence SQL préexistante désormais documentée ; cible et contrôle
+    à qualifier avant activation.
+  foreign_key:model.ric.int_credit_holders_role:role_id: Référence SQL préexistante désormais documentée ; cible et contrôle
+    à qualifier avant activation.
+  foreign_key:model.ric.int_film_country_budget_allocation:country_id: Référence existante à qualifier et tester ; ne pas
+    inventer de référentiel.
+  foreign_key:model.ric.int_film_country_budget_allocation:film_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.int_film_genres:film_id: Référence SQL préexistante désormais documentée ; cible et contrôle à qualifier
+    avant activation.
+  foreign_key:model.ric.int_film_genres:genre_id: Référence SQL préexistante désormais documentée ; cible et contrôle à qualifier
+    avant activation.
+  foreign_key:model.ric.int_fix_award_nomination:award_id: Référence existante à qualifier et tester ; ne pas inventer de
+    référentiel.
+  foreign_key:model.ric.int_fix_award_nomination:credit_holder_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.int_fix_award_nomination:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_festival_awards:festival_id: Référence existante à qualifier et tester ; ne pas inventer de
+    référentiel.
+  foreign_key:model.ric.int_fix_festivals:country_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_country_budget_allocation:country_id: Référence existante à qualifier et tester ; ne
+    pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_country_budget_allocation:film_id: Référence existante à qualifier et tester ; ne pas
+    inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_credits:credit_holder_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.int_fix_film_credits:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_credits:role_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_genres:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.int_fix_film_genres:genre_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_award_nomination:award_id: Référence existante à qualifier et tester ; ne pas inventer de
+    référentiel.
+  foreign_key:model.ric.stg_fix_award_nomination:award_nomination_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.stg_fix_award_nomination:credit_holder_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.stg_fix_award_nomination:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_festival_awards:festival_id: Référence existante à qualifier et tester ; ne pas inventer de
+    référentiel.
+  foreign_key:model.ric.stg_fix_festivals:country_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_country_budget_allocation:country_id: Référence existante à qualifier et tester ; ne
+    pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_country_budget_allocation:film_country_budget_allocation_id: Référence existante à qualifier
+    et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_country_budget_allocation:film_id: Référence existante à qualifier et tester ; ne pas
+    inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_credits:credit_holder_id: Référence existante à qualifier et tester ; ne pas inventer
+    de référentiel.
+  foreign_key:model.ric.stg_fix_film_credits:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_credits:role_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_genres:film_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_fix_film_genres:genre_id: Référence existante à qualifier et tester ; ne pas inventer de référentiel.
+  foreign_key:model.ric.stg_id_matching:film_id: Référence SQL préexistante désormais documentée ; cible et contrôle à qualifier
+    avant activation.
+  primary_key:model.ric.allocine_rejected_credits: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.allocine_rejected_results: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.cnc_broadcasters_unrecognized: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.film_credits_unmatched: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_allocine_films: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_cnc_broadcasters: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_cnc_films: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_credit_holders_genre: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_credit_holders_role: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_film_genres: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_mubi_festival_films: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.int_mubi_film_awards: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_cnc_films: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_credit_holders_genre: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_award_nomination: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_countries: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_credit_holders: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_festival_awards: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_festivals: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_film_country_budget_allocation: Grain existant à qualifier avant de déclarer et tester sa
+    clé.
+  primary_key:model.ric.stg_fix_film_credits: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_film_genres: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_genres: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_fix_roles: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_mubi_festival_films: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.stg_mubi_film_awards: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.v_allocine_pipeline_status: Grain existant à qualifier avant de déclarer et tester sa clé.
+  primary_key:model.ric.v_mubi_pipeline_status: Grain existant à qualifier avant de déclarer et tester sa clé.

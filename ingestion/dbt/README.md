@@ -4,7 +4,7 @@
 
 **Owner:** Joel Teixeira
 
-**Dernière révision:** 2026-11-23
+**Dernière révision:** 2026-12-06
 
 **Status:** actif
 
@@ -33,8 +33,11 @@
 | 15 | 2026-11-16 | Joel Teixeira | Vue ops de couverture Mubi et dashboard de suivi CNC (#83). |
 | 16 | 2026-11-18 | Joel Teixeira | Préservation des associations et libellés de genres manuels dans la colonne agrégée (#86), priorité des noms corrigés et prise en charge des personnes manuelles dans full_name (#90). |
 | 17 | 2026-11-23 | Joel Teixeira | Mapping des alias diffuseurs CNC, préservation des noms composés, déduplication et signalement des inconnus, validation des populations filtrées et explication des écarts legacy (#45). |
+| 18 | 2026-12-06 | Joel Teixeira | Descriptions de modèles, colonnes facultatives et contrôles de clés et relations en observation par défaut ; activation bloquante explicite après validation des modèles et données. Renfort des tests d’allocation film–pays et d’identité des affiches, sans changement SQL métier. Documentation des 50 modèles et 452 colonnes alignée sur le SQL ; seules les exceptions de clés et références restent ouvertes. |
 
 Projet dbt Core exécuté depuis `prefect-worker`.
+
+Développement : [règles de qualité dbt et exceptions temporaires](quality.md).
 
 ## Rôle
 
@@ -146,9 +149,10 @@ Le lien devient disponible après le premier push concerné sur `main` ayant ré
 
 Le workflow [dbt lineage](../../.github/workflows/dbt-lineage.yml) :
 
-1. Se déclenche sur les PR et les push sur `main` qui modifient `ingestion/**`,
-   le générateur, ses tests ou le workflow lui-même. Aucun déclenchement planifié
-   ni lié à un changement des données en base.
+1. Se déclenche sur toutes les PR, chaque push sur `main` ou une branche
+   `automation/dbt-lineage-*`, et sur demande.
+   Aucun filtre de chemins ne laisse le statut obligatoire en attente. Aucun
+   déclenchement planifié ni lié à un changement des données en base.
 2. Installe sur le runner les versions dbt déjà utilisées dans
    `ingestion/prefect/Dockerfile` : Core 1.11.7 et Postgres 1.10.0.
    Maintenir ces versions ensemble lors des mises à jour.
@@ -159,19 +163,31 @@ Le workflow [dbt lineage](../../.github/workflows/dbt-lineage.yml) :
 5. Joint le document à chaque run sous l’artefact `dbt-lineage`. Pour une PR,
    cet artefact permet de relire le Markdown ; les diagrammes seront rendus
    dans le document publié sur GitHub après fusion.
-6. Après un push sur `main`, publie le document dans `docs/dbt-lineage.md` sur
-   `main`, avec un token temporaire de l’application GitHub dédiée, limité au dépôt
+6. Signale les descriptions de modèles manquantes (colonnes facultatives),
+   les écarts de clés et de relations, puis exécute un build PostgreSQL 16
+   éphémère avec des sources synthétiques. Les nouveaux contrôles sont en
+   observation (`DBT_QUALITY_ENFORCEMENT=advisory`) : ils ne bloquent pas la
+   publication. Le mode `blocking` reste activable après validation des modèles.
+7. Après un push sur `main`, prépare le document dans une branche
+   `automation/dbt-lineage-<run>-<tentative>`. Cette branche repasse en CI ;
+   après validation, le même commit documentaire rejoint `main` en fast-forward.
+   Le token temporaire de l’application GitHub dédiée reste limité au dépôt
    et à la permission `contents: write`.
    Les PR, y compris celles de forks, ne disposent pas de cette permission.
 
 Chaque publication modifiée ajoute un commit du bot dans `main`, limité à
-`docs/dbt-lineage.md`. Le README principal est conservé. Le message du commit
-contient `[skip ci]` ; le chemin du document n’entre pas non plus dans les filtres
-de ce workflow. Le token de publication est révoqué à la fin du job.
+`docs/dbt-lineage.md`. Le README principal est conservé. Le commit est testé
+avant promotion ; le build qualité est informatif en mode observation.
+Aucune nouvelle exemption aux contrôles de branche n’est ajoutée.
+La référence source du document reste le dernier commit ayant modifié les sources
+du lineage : un changement documentaire seul ne provoque aucune nouvelle publication.
+Le token de publication est révoqué à la fin du job.
 Si les sources du graphe ont changé sur `main` depuis le commit analysé, le run
 laisse la publication au run suivant pour éviter un graphe périmé.
-Le push est effectué sans forcer : une modification concurrente de `main` peut
-faire échouer la publication. Une règle interdisant les commits directs du bot
+La promotion exige que le parent du commit soit encore la tête de `main`, que
+seul le document ait changé et que son contenu corresponde au document régénéré.
+Les branches de validation restent disponibles pour audit. Le push est effectué
+sans forcer : une modification concurrente de `main` peut empêcher la publication. Une règle interdisant les commits directs du bot
 sur `main` la bloque également ; les protections ne sont pas modifiées par ce workflow.
 L’artefact du run reste disponible même si la publication échoue.
 

@@ -3,48 +3,199 @@ version: 2
 models:
   - name: stg_allocine_films
     config:
+      meta:
+        quality:
+          primary_key: [cnc_visa]
       tags: ["phase2"]
-    description: Projection typée des collectes Allociné réussies, issues du scraper autonome.
+    description: "Projection typée du dernier succès Allociné éligible par visa source, avec repli sur la ligne source lorsque le visa manque. Les associations rejetées sont exclues avant classement des tentatives."
     columns:
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: allocine_visa
+        description: "Visa indiqué sur Allociné, extrait des chiffres du texte source ; nul si ce texte ne contient aucun chiffre."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: cnc_name
+        description: "Titre du film transmis par la source CNC."
+      - name: allocine_name
+        description: "Titre relevé sur la fiche Allociné retenue."
+      - name: cnc_agreement_year
+        description: "Année d’agrément CNC transmise au scraper, convertie en entier."
+      - name: release_date_raw
+        description: "Texte de la date de sortie relevé sur Allociné, conservé avant conversion."
+      - name: release_date
+        description: "Date de sortie issue du résultat Allociné, nulle si la collecte ne fournit pas de date exploitable."
+      - name: duration_raw
+        description: "Texte de la durée relevé sur Allociné, conservé avant conversion."
+      - name: duration_mn
+        description: "Durée du film en minutes, convertie en entier depuis le résultat Allociné."
+      - name: search_url
+        description: "URL de recherche utilisée pour retrouver la fiche Allociné."
+      - name: source_url
+        description: "URL source conservée par le scraper lors de la collecte Allociné."
+      - name: allocine_url
+        description: "URL de la fiche du film sur Allociné."
       - name: poster_url
         description: "URL distante de l’affiche Allociné, nullable. Aucun fichier image téléchargé ou conservé par ce modèle."
-      - name: source_record_id
-        tests:
-          - not_null
+      - name: trailer_url
+        description: "URL de bande-annonce conservée par le scraper Allociné."
+      - name: genres
+        description: "Tableau des libellés de genres relevés sur Allociné, avant regroupement en catégories."
+      - name: direction
+        description: "Tableau des noms des réalisateurs relevés sur Allociné."
+      - name: casting
+        description: "Tableau des noms des interprètes relevés sur Allociné."
+      - name: screenwriters
+        description: "Crédits de scénario relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: production
+        description: "Crédits de production relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: technical_team
+        description: "Crédits de l’équipe technique relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: soundtrack
+        description: "Crédits de musique relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: distribution
+        description: "Crédits de distribution relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: companies
+        description: "Sociétés créditées sur Allociné, conservées en JSON avec leur nom et leur rôle."
+      - name: run_id
+        description: "Identifiant de l’exécution du scraper ayant produit le résultat source."
       - name: extracted_ts
+        description: "Horodatage d’extraction converti en timestamp sans fuseau, selon le fuseau de la session PostgreSQL."
         tests:
           - not_null
+      - name: source_record_id
+        description: "Identifiant de la ligne source ayant déclenché la collecte ; converti en entier dans le staging Allociné."
+        tests:
+          - not_null
+      - name: match_strategy
+        description: "Stratégie de recherche ou de correspondance enregistrée par le scraper."
+      - name: scrapping_status
+        description: "Statut de collecte Allociné ; ce staging ne conserve que les succès éligibles."
+      - name: error_message
+        description: "Message technique associé au résultat de collecte ; nul en absence de message."
+      - name: record_hash
+        description: "Empreinte technique du résultat brut, conservée pour sa traçabilité ; ne garantit pas l’unicité métier."
 
   - name: stg_mubi_festival_films
     config:
       tags: [mubi]
-    description: Staging des films en selection dans les festivals Mubi (scrape_status=success uniquement).
+    description: "Sélections de festivals Mubi issues de la dernière collecte réussie par édition et page. Le classement s’applique au run entier, puis les chemins des films sont normalisés sans préfixe de locale."
     columns:
-      - name: film_link
-        tests:
-          - not_null
+      - name: run_id
+        description: "Identifiant de l’exécution du scraper ayant produit le résultat source."
       - name: extracted_at
+        description: "Horodatage avec fuseau du résultat de collecte source."
         tests:
           - not_null
+      - name: festival_slug
+        description: "Identifiant textuel du festival dans les URL Mubi ; l’année précise l’édition."
+      - name: festival_name
+        description: "Nom du festival relevé sur Mubi."
+      - name: festival_year
+        description: "Année de l’édition du festival relevée sur Mubi."
+      - name: page_num
+        description: "Numéro de page de la sélection du festival, utilisé pour retenir sa dernière collecte réussie."
+      - name: mubi_title
+        description: "Titre du film relevé dans la sélection de festival Mubi."
+      - name: mubi_director
+        description: "Texte des réalisateurs relevé dans la sélection de festival Mubi."
+      - name: mubi_country
+        description: "Texte des pays relevé dans la sélection de festival Mubi."
+      - name: nominations
+        description: "Texte des nominations ou distinctions relevé dans la sélection de festival Mubi."
+      - name: film_link
+        description: "Chemin Mubi du film normalisé sur /films/…, sans préfixe de langue ou de pays."
+        tests:
+          - not_null
+      - name: mubi_slug
+        description: "Dernier segment du lien source Mubi du film."
+      - name: record_hash
+        description: "Empreinte technique du résultat brut, conservée pour sa traçabilité ; ne garantit pas l’unicité métier."
 
   - name: stg_mubi_film_awards
     config:
       tags: [mubi]
-    description: Staging des palmares Mubi par film, incluant le mubi_id extrait du HTML (Next.js __NEXT_DATA__).
+    description: "Résultats Mubi de la dernière collecte par lien de film, aux statuts success ou no_awards. Toutes les distinctions du run retenu sont conservées ; les marqueurs sans prix restent présents au staging."
     columns:
-      - name: film_link
-        tests:
-          - not_null
+      - name: run_id
+        description: "Identifiant de l’exécution du scraper ayant produit le résultat source."
       - name: extracted_at
+        description: "Horodatage avec fuseau du résultat de collecte source."
         tests:
           - not_null
+      - name: film_link
+        description: "Chemin Mubi du film normalisé sur /films/…, sans préfixe de langue ou de pays."
+        tests:
+          - not_null
+      - name: mubi_slug
+        description: "Dernier segment du lien source Mubi du film."
+      - name: mubi_id
+        description: "Identifiant numérique du film sur Mubi ; une correspondance CNC peut être absente."
+      - name: festival
+        description: "Libellé du festival ou de l’événement associé à la distinction sur Mubi."
+      - name: award_year
+        description: "Année de la distinction Mubi, conservée au type de la source brute."
+      - name: distinction
+        description: "Nature de la distinction relevée sur Mubi, par exemple sélection ou victoire."
+      - name: award
+        description: "Libellé du prix ou de la distinction relevé sur Mubi."
+      - name: record_hash
+        description: "Empreinte technique du résultat brut, conservée pour sa traçabilité ; ne garantit pas l’unicité métier."
 
   - name: int_mubi_festival_films
     config:
       tags: [mubi]
     description: Films en selection festival Mubi, enrichis du cnc_visa et allocine_id via jointure sur mubi_id.
+    columns:
+      - name: festival_slug
+        description: "Identifiant textuel du festival dans les URL Mubi ; l’année précise l’édition."
+      - name: festival_name
+        description: "Nom du festival relevé sur Mubi."
+      - name: festival_year
+        description: "Année de l’édition du festival relevée sur Mubi."
+      - name: mubi_title
+        description: "Titre du film relevé dans la sélection de festival Mubi."
+      - name: mubi_director
+        description: "Texte des réalisateurs relevé dans la sélection de festival Mubi."
+      - name: mubi_country
+        description: "Texte des pays relevé dans la sélection de festival Mubi."
+      - name: nominations
+        description: "Texte des nominations ou distinctions relevé dans la sélection de festival Mubi."
+      - name: film_link
+        description: "Chemin Mubi du film normalisé sur /films/…, sans préfixe de langue ou de pays."
+      - name: mubi_slug
+        description: "Dernier segment du lien source Mubi du film."
+      - name: mubi_id
+        description: "Identifiant numérique du film sur Mubi ; une correspondance CNC peut être absente."
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: extracted_at
+        description: "Horodatage avec fuseau du résultat de collecte source."
 
   - name: int_mubi_film_awards
     config:
       tags: [mubi]
     description: Palmares Mubi par film, enrichis du cnc_visa et allocine_id via jointure sur mubi_id.
+    columns:
+      - name: film_link
+        description: "Chemin Mubi du film normalisé sur /films/…, sans préfixe de langue ou de pays."
+      - name: mubi_slug
+        description: "Dernier segment du lien source Mubi du film."
+      - name: mubi_id
+        description: "Identifiant numérique du film sur Mubi ; une correspondance CNC peut être absente."
+      - name: festival
+        description: "Libellé du festival ou de l’événement associé à la distinction sur Mubi."
+      - name: award_year
+        description: "Année de la distinction Mubi, conservée au type de la source brute."
+      - name: distinction
+        description: "Nature de la distinction relevée sur Mubi, par exemple sélection ou victoire."
+      - name: award
+        description: "Libellé du prix ou de la distinction relevé sur Mubi."
+      - name: extracted_at
+        description: "Horodatage avec fuseau du résultat de collecte source."
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
