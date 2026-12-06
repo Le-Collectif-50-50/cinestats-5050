@@ -2,6 +2,15 @@ version: 2
 
 models:
   - name: fnl_film_posters
+    config:
+      meta:
+        quality:
+          primary_key: [film_id]
+          foreign_keys:
+            film_id:
+              model: fnl_films
+              column: film_id
+              nullable: false
     description: >
       Affiches disponibles pour les films du catalogue final, issues du dernier
       succès Allociné correspondant au mapping courant. Une absence de ligne

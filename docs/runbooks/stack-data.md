@@ -2,7 +2,7 @@
 
 **Owner:** Nicolas Revel
 
-**Dernière révision:** 2026-12-04
+**Dernière révision:** 2026-12-06
 
 **Status:** active
 
@@ -17,6 +17,7 @@
 | 5 | 2026-11-16 | Joel Teixeira | Reprise automatique de Prefect après reboot de sécurité, attente de l'API et procédure de contrôle après redémarrage (issue 71). |
 | 6 | 2026-11-16 | Joel Teixeira | Cinquième déploiement manuel de matching MUBI/TMDB et préparation de ses tables ops. |
 | 7 | 2026-12-04 | Joel Teixeira | Purge compatible Prefect 3.8.7, CLI en simulation par défaut, transactions par lots et cron en suppression explicite après simulation et sauvegarde vérifiée. |
+| 8 | 2026-12-06 | Joel Teixeira | Contrôle dbt-quality du déploiement en observation par défaut, activable sur le SHA exact de main après validation des modèles. |
 
 Déploiement de la stack d'ingestion (Prefect, dbt, scrapers, Airbyte) sur le VPS `data` (Canada, 4 vCPU / 8 Go). Le [runbook de setup ingestion](ingestion-runbook-infra-setup-dbt-core-airbyte-remote-postgres.md) décrit le parcours général ; celui-ci consigne les adaptations du VPS. Pour une livraison des changements fusionnés, utiliser explicitement `origin/main` comme indiqué ci-dessous.
 
@@ -68,7 +69,15 @@ infra/data/deploy-ingestion.sh origin/main
 
 La copie conserve aussi `__pycache__/`, `dbt/target/`, `dbt/logs/` et `airbyte/json_credentials/`. Les fichiers générés par Docker peuvent appartenir à root : leur exclusion évite les erreurs de suppression rsync et préserve les credentials Google. Le script copie le code ; reconstruire ensuite l'image et recréer les services concernés selon la section 4. Pour un worker déjà actif, attendre la fin des runs en cours avant son arrêt et son remplacement.
 
-Le script copie `ingestion/` d'un commit précis (par défaut `origin/analytics/dbt_airbyte_setup`) dans `~/cinestats-data/` et y ajoute `infra/data/docker-compose.override.yml`. Il note le commit dans `~/cinestats-data/DEPLOYED_REF`. Il ne démarre rien et n'écrase jamais le `.env`.
+Les nouveaux contrôles sont en observation par défaut
+(`DBT_QUALITY_ENFORCEMENT=advisory`) et ne bloquent pas la copie. Après validation
+des modèles, `blocking` exige avant toute connexion au VPS un contrôle GitHub
+**`dbt-quality`** réussi pour le SHA exact, issu du workflow dbt sur `main`.
+Ce mode nécessite `gh` authentifiée avec accès aux checks et aux runs Actions.
+Un contrôle absent, en cours ou en échec bloque alors la copie. Voir les
+[règles, modes et exceptions dbt](../../ingestion/dbt/quality.md).
+
+Le script copie `ingestion/` d'un commit précis (par défaut `origin/main`) dans `~/cinestats-data/` et y ajoute `infra/data/docker-compose.override.yml`. Il note le commit dans `~/cinestats-data/DEPLOYED_REF`. Il ne démarre rien et n'écrase jamais le `.env`.
 
 À la première copie, il crée `~/cinestats-data/ingestion/.env` (`600`) depuis `infra/data/.env.example` et **génère `PREFECT_AUTH_STRING` sur le serveur**. Il reste à saisir à la main, dans ce fichier, deux mots de passe pris dans `/root/cinestats-secrets.txt` (VPS `db`) : `DBT_USER_POSTGRES_PASSWORD` et `INGESTION_REQUEST_POSTGRES_PASSWORD` (celui de `prefect_user`).
 

@@ -6,8 +6,6 @@ models:
       tags: ["phase1"]
     description: "Table de staging issue du gsheet Cinéstats 50/50, qui regroupe toutes les données issues des rapports annuels du CNC."
     columns:
-      - name: movie_id
-        description: "Identifiant technique interne du film (généré via ROW_NUMBER)."
       - name: cnc_visa
         description: "Visa d’exploitation CNC du film."
         tests:
@@ -30,8 +28,8 @@ models:
         description: "Chaîne des diffuseurs payants associés au film, stockée en texte."
       - name: free_broadcaster
         description: "Chaîne des diffuseurs gratuits associés au film, stockée en texte."
-      - name: country_budget_allocation
-        description: "Répartition du budget du film par pays contributeur."
+      - name: country_funder
+        description: "Tableau de JSONB décrivant les pays financeurs normalisés et leur part en pourcentage, sous les clés country et budget_allocation."
       - name: has_eof
         description: "Indique si le film bénéficie du dispositif EOF."
       - name: has_parity_bonus
@@ -58,10 +56,16 @@ models:
         description: "Métadonnées techniques Airbyte."
 
   - name: stg_id_matching
+    config:
+      meta:
+        quality:
+          primary_key: [cnc_visa]
     description: >
       "Table de staging issue du gsheet Cinéstats 50/50, permettant de faire le rapprochement entre identifiants de films issus de différentes plateformes (CNC, Allociné, Mubi, TMDB). 
       C'est sur cette table que repose le scrapping des données de ces différentes plateformes."
     columns:
+      - name: film_id
+        description: "UUID MD5 de la valeur source VISA, généré avant conversion du visa en entier."
       - name: cnc_visa
         description: "Identifiant CNC (visa d’exploitation) du film."
         tests:
@@ -211,10 +215,10 @@ models:
           - not_null
       - name: name
         description: "Nom du rôle."
-      - name: is_key_role
-        description: "Indique si le rôle est considéré comme un rôle clé dans une production."
       - name: inclusive_name
         description: "Nom inclusif du rôle pour harmonisation des données."
+      - name: is_key_role
+        description: "Indique si le rôle est considéré comme un rôle clé dans une production."
       - name: updated_date
         description: "Date et heure locales de mise à jour (timestamp sans fuseau) ; les dates seules valent minuit."
       - name: updated_by

@@ -1,7 +1,7 @@
 # Suivre les statuts des issues GitHub
 
 **Owner:** Joel Teixeira
-**Dernière révision:** 2026-11-24
+**Dernière révision:** 2026-12-06
 **Status:** actif
 
 Le workflow [Issue status](../../.github/workflows/issue-status.yml) synchronise les labels d’avancement des issues avec leurs PR liées. Les labels de domaine (`dbt`, `bug`, etc.) et les responsables restent inchangés. Les quatre labels `statut: à faire`, `statut: en cours`, `statut: à valider` et `statut: bloqué` doivent exister dans le dépôt.
@@ -28,6 +28,12 @@ La fusion ne prouve pas le déploiement ni la validation métier. Une issue lais
 
 Les événements d’ouverture, réouverture, modification, ajout de commits, passage en revue/brouillon et fermeture de PR déclenchent le workflow. Les fermetures et réouvertures d’issues le déclenchent aussi. L’état des PR est relu au moment de l’exécution pour traiter les événements retardés et les issues associées à plusieurs PR.
 
+Les PR du dépôt utilisent l’événement `pull_request`. GitHub restreint par défaut
+`pull_request_target` sur les dépôts publics ; aucune politique de sécurité n’est
+assouplie pour cette automatisation. Pour une PR issue d’un fork, le job est ignoré
+car son token est en lecture seule : un mainteneur peut relancer depuis `main`
+avec le numéro de PR, comme indiqué ci-dessous.
+
 ## Relancer après un lien manuel
 
 L’ajout ou le retrait d’un lien via **Development** ne déclenche pas nécessairement d’événement de PR. Après ajout, ouvrir **Actions → Issue status → Run workflow**, sélectionner la branche par défaut et renseigner le numéro de PR. En CLI :
@@ -40,7 +46,7 @@ La relance traite les liens présents à cet instant. Après suppression d’un 
 
 ## Permissions et vérification
 
-Le workflow utilise `GITHUB_TOKEN` avec `issues: write`, `pull-requests: read` et `contents: read`, sans secret supplémentaire. Il charge uniquement le code du commit du workflow, jamais celui de la branche proposée par une PR. Les descriptions et titres de PR ne sont pas exécutés. Les exécutions sont sérialisées avec une file de 100 exécutions en attente au maximum (`queue: max`). Relancer avec le numéro de PR si un événement n’a pas été traité.
+Le workflow utilise `GITHUB_TOKEN` avec `issues: write`, `pull-requests: read` et `contents: read`, sans secret supplémentaire. Pour une PR, il charge uniquement le code du SHA de sa branche cible (`base.sha`), jamais celui de la branche proposée. Pour les événements d’issue et les relances manuelles, il conserve le code du commit du workflow. Les descriptions et titres de PR ne sont pas exécutés. Les exécutions sont sérialisées avec une file de 100 exécutions en attente au maximum (`queue: max`). Relancer avec le numéro de PR si un événement n’a pas été traité.
 
 Vérification locale du script, sans écriture GitHub :
 
@@ -60,3 +66,4 @@ Références : [liens PR–issues](https://docs.github.com/en/issues/tracking-yo
 | --- | --- | --- | --- |
 | 1 | 2026-11-18 | Joel Teixeira | Synchronisation des statuts par liens natifs PR–issues et procédure de relance. |
 | 2 | 2026-11-24 | Joel Teixeira | Référence de la synchronisation des Projects à partir des labels existants. |
+| 3 | 2026-12-06 | Joel Teixeira | Déclenchement PR compatible avec la politique GitHub des dépôts publics, exécution depuis le code de la branche cible et relance manuelle pour les forks. |

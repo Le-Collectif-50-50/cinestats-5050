@@ -2,15 +2,15 @@
 
 DBT_TEST_SSH / DBT_TEST_DATABASE : accès SSH au serveur de test.
 Le seed local est injecté en CTE et toutes les requêtes sont en lecture seule.
+DBT_TEST_POSTGRES_PORT active le transport CI sur ric_dbt_ci locale.
 """
 import csv
 import json
-import os
 from pathlib import Path
-import subprocess
 import unittest
 
 from jinja2 import Environment
+from dbt_sql_runner import configured, run_readonly_sql
 
 
 PROJECT = Path(__file__).resolve().parents[2] / "ingestion/dbt"
@@ -41,7 +41,7 @@ def seed_cte():
     )
 
 
-@unittest.skipUnless(os.getenv("DBT_TEST_SSH"), "DBT_TEST_SSH non configuré")
+@unittest.skipUnless(configured(), "Transport PostgreSQL de test non configuré")
 class BroadcasterSQLTests(unittest.TestCase):
     def test_normalization_on_postgresql(self):
         query = render_environment().from_string(
@@ -52,10 +52,4 @@ class BroadcasterSQLTests(unittest.TestCase):
             f"WITH {seed_cte()}, failures AS ({query}) "
             "SELECT COALESCE(json_agg(failures), '[]'::json) FROM failures; COMMIT;"
         )
-        result = subprocess.run(
-            ["ssh", os.environ["DBT_TEST_SSH"], "sudo", "-n", "-u", "postgres",
-             "psql", "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1",
-             "-d", os.environ["DBT_TEST_DATABASE"]],
-            input=sql, text=True, capture_output=True, check=True,
-        )
-        self.assertEqual(json.loads(result.stdout), [])
+        self.assertEqual(json.loads(run_readonly_sql(sql)), [])
