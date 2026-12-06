@@ -157,7 +157,7 @@ jobs:
     timeout-minutes: 15
     env:
       DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
-      PREFECT_HOME: ${{ runner.temp }}/prefect-descriptions
+      PREFECT_HOME: /tmp/ric-prefect-descriptions
       RIC_DESCRIPTION_TEST_PG_BIN: /usr/lib/postgresql/16/bin
     steps:
       - uses: actions/checkout@v4
