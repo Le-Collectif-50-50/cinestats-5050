@@ -2,21 +2,15 @@ name: dbt lineage
 
 on:
   pull_request:
-    paths:
-      - 'ingestion/**'
-      - 'scripts/generate_dbt_lineage.py'
-      - 'tests/ingestion/test_dbt_lineage.py'
-      - '.github/workflows/dbt-lineage.yml'
   push:
-    branches: [main]
-    paths:
-      - 'ingestion/**'
-      - 'scripts/generate_dbt_lineage.py'
-      - 'tests/ingestion/test_dbt_lineage.py'
-      - '.github/workflows/dbt-lineage.yml'
+    branches: [main, 'automation/dbt-lineage-*']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  DBT_QUALITY_ENFORCEMENT: ${{ vars.DBT_QUALITY_ENFORCEMENT || 'advisory' }}
 
 concurrency:
   group: dbt-lineage-${{ github.ref }}
@@ -24,6 +18,7 @@ concurrency:
 
 jobs:
   generate:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -37,6 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -44,6 +40,8 @@ jobs:
         run: python -m pip install dbt-core==1.11.7 dbt-postgres==1.10.0
       - name: Tester le générateur
         run: python -m unittest discover -s tests/ingestion -p test_dbt_lineage.py
+      - name: Tester les règles de qualité
+        run: python -m unittest discover -s tests/ingestion -p test_dbt_quality.py
       - name: Résoudre les packages dbt si déclarés
         working-directory: ingestion/dbt
         run: |
@@ -52,13 +50,24 @@ jobs:
           fi
       - name: Analyser dbt sans connexion à la base
         run: dbt parse --no-partial-parse --project-dir ingestion/dbt --profiles-dir ingestion/dbt/profiles
+      - name: Vérifier documentation, clés, relations et exceptions
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          args=()
+          if [ -n "$BASE_REF" ] && [ "$BASE_REF" != '0000000000000000000000000000000000000000' ]; then
+            args=(--base-ref "$BASE_REF")
+          fi
+          python scripts/check_dbt_quality.py --manifest ingestion/dbt/target/manifest.json "${args[@]}"
       - name: Générer le document Markdown et Mermaid
         env:
-          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+          SOURCE_TREE_URL: ${{ github.server_url }}/${{ github.repository }}/tree
         run: |
+          # Le commit documentaire du bot ne change pas cette référence : pas de boucle.
+          source_ref="$(git log -1 --format=%H -- ingestion/ scripts/generate_dbt_lineage.py .github/workflows/dbt-lineage.yml)"
           python scripts/generate_dbt_lineage.py ingestion/dbt/target/manifest.json \
             "$RUNNER_TEMP/lineage/README.md" \
-            --source-url "$SOURCE_URL" --revision-date "$(git show -s --format=%cs HEAD)"
+            --source-url "$SOURCE_TREE_URL/$source_ref" --revision-date "$(git show -s --format=%cs "$source_ref")"
       - uses: actions/upload-artifact@v4
         with:
           name: dbt-lineage
@@ -71,9 +80,106 @@ jobs:
           echo 'Document de ce run : artefact **dbt-lineage** (README.md).' >> "$GITHUB_STEP_SUMMARY"
           echo "Version publiée après un push sur main : [Lineage dbt]($LINEAGE_URL)." >> "$GITHUB_STEP_SUMMARY"
 
+  build:
+    name: dbt-build
+    if: github.event.deleted != true
+    continue-on-error: ${{ vars.DBT_QUALITY_ENFORCEMENT != 'blocking' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dbt_user
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ric_dbt_ci
+          # Tri stable et casse Unicode pour les tests existants de diffuseurs.
+          POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dbt_user -d ric_dbt_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: ric_dbt_ci
+      DBT_USER_POSTGRES_PASSWORD: ci-only
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+      DBT_PROFILES_DIR: ${{ github.workspace }}/ingestion/dbt/profiles
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer les versions dbt du worker
+        run: python -m pip install dbt-core==1.11.7 dbt-postgres==1.10.0
+      - name: Installer le client PostgreSQL si absent
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+      - name: Charger uniquement les sources synthétiques
+        run: python tests/ingestion/fixtures/dbt/load.py
+      - name: Exécuter les régressions SQL existantes sans SSH
+        env:
+          DBT_TEST_POSTGRES_PORT: '5432'
+          DBT_TEST_DATABASE: ric_dbt_ci
+        run: |
+          python -m unittest discover -s tests/ingestion -p test_dbt_manual_recovery.py
+          python -m unittest discover -s tests/ingestion -p test_dbt_broadcasters.py
+      - name: Construire et tester tous les modèles avant publication
+        run: |
+          if [ -f ingestion/dbt/packages.yml ] || [ -f ingestion/dbt/dependencies.yml ]; then
+            dbt deps --project-dir ingestion/dbt
+          fi
+          dbt build --no-partial-parse --project-dir ingestion/dbt
+          python tests/ingestion/fixtures/dbt/assert_outputs.py
+          # docs generate remplace le manifest : vérifier les résultats avant cet appel.
+          python scripts/check_dbt_quality.py --manifest ingestion/dbt/target/manifest.json \
+            --run-results ingestion/dbt/target/run_results.json
+          dbt docs generate --no-compile --project-dir ingestion/dbt
+          python scripts/check_dbt_quality.py --manifest ingestion/dbt/target/manifest.json \
+            --catalog ingestion/dbt/target/catalog.json
+      - name: Résumé de validation
+        if: always()
+        run: |
+          echo 'Validation sur PostgreSQL 16 éphémère, avec sources synthétiques.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Aucun accès aux bases staging ou production.' >> "$GITHUB_STEP_SUMMARY"
+
+  quality:
+    name: dbt-quality
+    if: always() && github.event.deleted != true
+    needs: [generate, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appliquer le mode de contrôle
+        env:
+          STATIC_RESULT: ${{ needs.generate.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          case "$DBT_QUALITY_ENFORCEMENT" in
+            advisory)
+              echo 'Qualité dbt en observation : aucun nouveau blocage de publication.'
+              if [ "$STATIC_RESULT" != success ] || [ "$BUILD_RESULT" != success ]; then
+                echo '::warning::Des contrôles dbt sont à revoir ; publication non bloquée par ce statut.'
+              fi
+              ;;
+            blocking)
+              test "$STATIC_RESULT" = success && test "$BUILD_RESULT" = success
+              ;;
+            *)
+              echo '::error::DBT_QUALITY_ENFORCEMENT doit valoir advisory ou blocking.'
+              exit 1
+              ;;
+          esac
+
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: generate
+    needs: [generate, quality]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -96,7 +202,9 @@ jobs:
         with:
           name: dbt-lineage
           path: ${{ runner.temp }}/lineage
-      - name: Publier uniquement le document dans main
+      - name: Préparer uniquement le document sur une branche de validation
+        env:
+          VALIDATION_BRANCH: automation/dbt-lineage-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           git fetch origin main
           # Ne pas publier un graphe périmé si les sources ont changé entre-temps.
@@ -113,5 +221,49 @@ jobs:
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'docs: actualiser le lineage dbt [skip ci]'
+          git commit -m 'docs: actualiser le lineage dbt'
+          # Le même commit doit passer dbt-quality avant son entrée dans main.
+          git push origin "HEAD:refs/heads/$VALIDATION_BRANCH"
+
+  promote:
+    if: >-
+      github.event_name == 'push' && github.event.deleted != true &&
+      startsWith(github.ref, 'refs/heads/automation/dbt-lineage-')
+    needs: [generate, quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Créer un token limité à la promotion documentaire
+        uses: actions/create-github-app-token@v3
+        id: lineage-token
+        with:
+          app-id: ${{ vars.DBT_LINEAGE_APP_ID }}
+          private-key: ${{ secrets.DBT_LINEAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ steps.lineage-token.outputs.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbt-lineage
+          path: ${{ runner.temp }}/lineage
+      - name: Promouvoir le commit documentaire déjà validé
+        env:
+          VALIDATION_BRANCH: ${{ github.ref_name }}
+        run: |
+          [[ "$VALIDATION_BRANCH" =~ ^automation/dbt-lineage-[0-9]+-[0-9]+$ ]]
+          git fetch origin main
+          # Refuser tout changement de code et tout commit qui n'est plus à jour.
+          test "$(git diff --name-only HEAD^ HEAD)" = 'docs/dbt-lineage.md'
+          cmp docs/dbt-lineage.md "$RUNNER_TEMP/lineage/README.md"
+          if [ "$(git rev-parse HEAD^)" != "$(git rev-parse origin/main)" ]; then
+            echo 'Main a évolué : laisser sa prochaine génération publier le document.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Fast-forward du SHA contrôlé ; aucun nouveau commit, aucun push forcé.
           git push origin HEAD:refs/heads/main

@@ -2,14 +2,15 @@
 
 DBT_TEST_SSH et DBT_TEST_DATABASE permettent d'utiliser un serveur PostgreSQL
 accessible via SSH (sudo -u postgres). Aucun modèle ni schéma n'est matérialisé.
+DBT_TEST_POSTGRES_PORT permet aussi la base synthétique locale ric_dbt_ci.
 """
 import json
-import os
 from pathlib import Path
 import subprocess
 import unittest
 
 from jinja2 import Environment
+from dbt_sql_runner import configured, run_readonly_sql
 
 
 MODELS = Path(__file__).resolve().parents[2] / "ingestion/dbt/models"
@@ -24,7 +25,7 @@ def fixture(columns, rows):
     return f"SELECT * FROM jsonb_to_recordset('{payload}'::jsonb) AS t({fields})"
 
 
-@unittest.skipUnless(os.getenv("DBT_TEST_SSH"), "DBT_TEST_SSH non configuré")
+@unittest.skipUnless(configured(), "Transport PostgreSQL de test non configuré")
 class ManualRecoverySQLTests(unittest.TestCase):
     def run_model(self, path, inputs, sql_template=None):
         env = Environment()
@@ -43,13 +44,7 @@ class ManualRecoverySQLTests(unittest.TestCase):
             f"WITH {ctes}, result AS ({rendered}) "
             "SELECT COALESCE(json_agg(result), '[]'::json) FROM result; COMMIT;"
         )
-        proc = subprocess.run(
-            ["ssh", os.environ["DBT_TEST_SSH"], "sudo", "-n", "-u", "postgres",
-             "psql", "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1",
-             "-d", os.environ["DBT_TEST_DATABASE"]],
-            input=sql, text=True, capture_output=True, check=True,
-        )
-        return json.loads(proc.stdout)
+        return json.loads(run_readonly_sql(sql))
 
     def test_last_name_preserves_remaining_words_in_all_credit_categories(self):
         import hashlib

@@ -34,15 +34,15 @@ models:
       exposée dans le schéma `ops` pour Metabase.
     columns:
       - name: extracted_date
-        description: Date UTC de l'extraction.
+        description: "Date dérivée de extracted_ts, sans conversion supplémentaire de fuseau dans cette vue."
         tests:
           - not_null
       - name: extracted_hour
-        description: Heure UTC de l'extraction, de 0 a 23.
+        description: "Heure de extracted_ts entre 0 et 23, sans conversion supplémentaire de fuseau dans cette vue."
         tests:
           - not_null
       - name: extracted_ts
-        description: Horodatage brut de l'extraction.
+        description: "Horodatage d’extraction converti en timestamp sans fuseau, selon le fuseau de la session PostgreSQL."
         tests:
           - not_null
       - name: run_id
@@ -61,3 +61,147 @@ models:
         description: Hash technique de la tentative.
       - name: error_message
         description: Message d'erreur remonte par le scraper en cas d'echec.
+      - name: desc_process_order
+        description: "Rang décroissant de extracted_ts par visa CNC ; la valeur 1 désigne la date la plus récente, avec ex æquo possibles."
+
+  - name: allocine_rejected_credits
+    description: "Crédits distincts extraits du dernier succès historique par visa source parmi les associations rejetées. Les sociétés utilisent un espace de noms company: pour leur UUID ; ces crédits ne sont pas publiés dans les finales."
+    columns:
+      - name: source_visa
+        description: "Visa source du dernier succès historique de l’association rejetée, conservé au format texte."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: run_id
+        description: "Identifiant de l’exécution du scraper ayant produit le résultat source."
+      - name: record_hash
+        description: "Empreinte technique du résultat brut, conservée pour sa traçabilité ; ne garantit pas l’unicité métier."
+      - name: type
+        description: "Nature du crédit : Individual pour une personne, Company pour une société."
+      - name: credit_holder_id
+        description: "UUID dérivé du nom complet pour une personne ou de company: suivi du nom légal pour une société ; ne constitue pas une résolution d’identité externe."
+      - name: role_id
+        description: "UUID MD5 du libellé du rôle crédité, avant application des corrections de libellé."
+      - name: full_name
+        description: "Nom complet relevé pour la personne créditée ; nul pour les crédits de sociétés."
+      - name: legal_name
+        description: "Nom de la société créditée ; nul pour les crédits de personnes physiques."
+      - name: role
+        description: "Libellé du rôle crédité ; les catégories de personnes utilisent un rôle de repli lorsque le détail ne le précise pas."
+
+  - name: v_mubi_pipeline_status
+    description: "Suivi Mubi par visa du matching : identifiant normalisé, dernière tentative, dernier succès ou no_awards et éligibilité à la collecte. Une tentative récente en échec ne supprime pas un succès antérieur."
+    columns:
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: title
+        description: "Titre du film provenant du matching CNC."
+      - name: source_mubi_id
+        description: "Identifiant Mubi tel que présent dans le matching, avant retrait des espaces et des zéros initiaux."
+      - name: mubi_id
+        description: "Identifiant du matching après retrait des espaces et des zéros initiaux, conservé en texte ; sa validité numérique est indiquée par eligibility."
+      - name: run_id
+        description: "Identifiant de la dernière tentative Mubi trouvée pour cet identifiant normalisé ; nul sans tentative."
+      - name: extracted_at
+        description: "Horodatage de la dernière tentative Mubi, y compris si elle est en échec ; nul sans tentative."
+      - name: scrape_status
+        description: "Statut de la dernière tentative Mubi ; peut être en échec même si last_success_at est renseigné."
+      - name: error_message
+        description: "Message technique associé au résultat de collecte ; nul en absence de message."
+      - name: film_link
+        description: "Lien brut du film enregistré dans la dernière tentative Mubi ; nul sans tentative."
+      - name: last_success_at
+        description: "Dernier horodatage de collecte Mubi portant le statut success ou no_awards, indépendamment du statut de la dernière tentative."
+      - name: eligibility
+        description: "État du visa pour Mubi : missing_id, invalid_id, completed si un succès existe, sinon pending."
+
+  - name: cnc_broadcasters_unrecognized
+    description: "Tokens de diffuseurs CNC sans alias reconnu, avec visa, titre, provenance payante ou gratuite et valeur source complète pour revue métier."
+    columns:
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: cnc_name
+        description: "Titre du film transmis par la source CNC."
+      - name: broadcaster_type
+        description: "Provenance du diffuseur : paid pour PAYANT, free pour CLAIR dans la source CNC."
+      - name: source_value
+        description: "Valeur source complète de PAYANT ou CLAIR avant découpage en diffuseurs."
+      - name: token
+        description: "Élément extrait de la valeur source ; les noms composés reconnus restent regroupés."
+
+  - name: allocine_rejected_results
+    description: "Historique brut de toutes les tentatives des associations source–visa–Allociné rejetées, enrichi de la décision et de ses références de preuve. Les résultats restent conservés dans raw."
+    columns:
+      - name: source_record_id
+        description: "Identifiant textuel brut de la ligne ayant déclenché la tentative rejetée."
+      - name: visa_number
+        description: "Visa CNC demandé au scraper, conservé au format texte dans le résultat brut."
+      - name: allocine_visa_number
+        description: "Texte brut du visa indiqué sur Allociné, conservé pour contrôler la correspondance avec le visa source."
+      - name: original_name
+        description: "Titre source transmis au scraper pour la recherche du film."
+      - name: cnc_agrement_year
+        description: "Année d’agrément CNC transmise au scraper ; le nom brut conserve l’orthographe historique agrement."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: search_url
+        description: "URL de recherche utilisée pour retrouver la fiche Allociné."
+      - name: source_url
+        description: "URL source conservée par le scraper lors de la collecte Allociné."
+      - name: allocine_url
+        description: "URL de la fiche du film sur Allociné."
+      - name: poster_url
+        description: "URL distante de l’affiche Allociné ; aucune image n’est stockée dans ce modèle."
+      - name: trailer_url
+        description: "URL de bande-annonce conservée par le scraper Allociné."
+      - name: allocine_title
+        description: "Titre brut relevé sur la fiche Allociné."
+      - name: release_date_raw
+        description: "Texte de la date de sortie relevé sur Allociné, conservé avant conversion."
+      - name: release_date
+        description: "Date de sortie issue du résultat Allociné, nulle si la collecte ne fournit pas de date exploitable."
+      - name: duration_raw
+        description: "Texte de la durée relevé sur Allociné, conservé avant conversion."
+      - name: duration_minutes
+        description: "Durée du film en minutes calculée par le scraper Allociné."
+      - name: genres
+        description: "Genres Allociné du résultat brut rejeté, conservés en JSON."
+      - name: direction
+        description: "Réalisateurs du résultat brut rejeté, conservés en JSON."
+      - name: casting
+        description: "Interprètes du résultat brut rejeté, conservés en JSON."
+      - name: screenwriters
+        description: "Crédits de scénario relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: production
+        description: "Crédits de production relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: technical_team
+        description: "Crédits de l’équipe technique relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: soundtrack
+        description: "Crédits de musique relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: distribution
+        description: "Crédits de distribution relevés sur Allociné, conservés en JSON avec leurs noms et rôles."
+      - name: companies
+        description: "Sociétés créditées sur Allociné, conservées en JSON avec leur nom et leur rôle."
+      - name: scrape_status
+        description: "Statut brut du traitement enregistré par le scraper."
+      - name: error_message
+        description: "Message technique associé au résultat de collecte ; nul en absence de message."
+      - name: extracted_at
+        description: "Horodatage avec fuseau du résultat de collecte source."
+      - name: run_id
+        description: "Identifiant de l’exécution du scraper ayant produit le résultat source."
+      - name: record_hash
+        description: "Empreinte technique du résultat brut, conservée pour sa traçabilité ; ne garantit pas l’unicité métier."
+      - name: match_strategy
+        description: "Stratégie de recherche ou de correspondance enregistrée par le scraper."
+      - name: rejection_reason
+        description: "Motif de rejet de l’association source–visa–Allociné, issu du seed des décisions validées."
+      - name: rejection_source_url
+        description: "URL justificative de la décision de rejet, distincte de l’URL source du résultat brut."
+      - name: reviewed_at
+        description: "Date de validation humaine de la décision de rejet."
+      - name: reviewed_by
+        description: "Auteur de la validation humaine de la décision de rejet."
+      - name: evidence_run_id
+        description: "Identifiant du run brut désigné comme preuve par la décision de rejet."
+      - name: evidence_record_hash
+        description: "Empreinte du résultat brut désigné comme preuve par la décision de rejet."

@@ -2,10 +2,10 @@ version: 2
 
 models:
   - name: int_cnc_films
-    description: "Table intermédiaire issue de stg_cnc_films. Applique les transformations métier sur les diffuseurs (fusion paid/free, normalisation FranceTV) et sur le rang de filmographie des réalisateurs."
+    description: "Données CNC enrichies du matching par visa, des tranches de budget et des diffuseurs normalisés. Le rang de filmographie exposé concerne uniquement le premier réalisateur."
     columns:
-      - name: movie_id
-        description: "Identifiant technique interne du film (généré via ROW_NUMBER)."
+      - name: film_id
+        description: "Identifiant interne du film issu du matching des visas CNC ; peut être nul en absence de correspondance."
       - name: cnc_visa
         description: "Visa d'exploitation CNC du film."
       - name: cnc_name
@@ -16,14 +16,18 @@ models:
         description: "Année d'agrément CNC du film."
       - name: budget
         description: "Budget estimé du film, normalisé et exprimé en euros."
+      - name: budget_category
+        description: "Tranche du budget en euros : moins de 2 M€, [2 ; 5[ M€, [5 ; 10[ M€, [10 ; 20[ M€, puis 20 M€ ou plus ; nulle sans budget."
       - name: director
         description: "Liste des réalisateurs du film."
       - name: filmography_rank
-        description: "Chaîne texte des rangs catégorisés ('1er film', '2e film', ou '3e film ou plus'), séparés par une virgule."
+        description: "Catégorie du premier rang de réalisateur : 1er film, 2e film, ou 3e film ou plus pour les rangs 3 et 4 ; autres valeurs nulles. Les autres réalisateurs ne sont pas exposés."
       - name: producer
         description: "Liste des producteurs du film."
       - name: broadcasters
         description: "Diffuseurs payants et gratuits normalisés via cnc_broadcaster_aliases, dédupliqués et triés ; France5 → FranceTV, FranceÔ exclue. Les inconnus sont conservés et signalés dans ops."
+      - name: country_funder
+        description: "Tableau de JSONB décrivant les pays financeurs normalisés et leur part en pourcentage, sous les clés country et budget_allocation."
       - name: has_eof
         description: "Indique si le film bénéficie du dispositif EOF."
       - name: has_parity_bonus
@@ -38,6 +42,10 @@ models:
         description: "Indique si le film bénéficie d'aides régionales."
 
   - name: int_id_matching
+    config:
+      meta:
+        quality:
+          primary_key: [film_id]
     description: "Table intermédiaire issue de stg_id_matching. Expose les identifiants de correspondance entre plateformes, sans les métadonnées techniques."
     columns:
       - name: film_id
@@ -95,13 +103,14 @@ models:
                 schema: ops
 
   - name: int_film_country_budget_allocation
-    description: >
-      Table intermédiaire issue de stg_films. Dénormalise la colonne country_budget_allocation 
-      (array de JSONB) pour obtenir une ligne par couple film × pays. Applique une normalisation 
-      des noms de pays (gestion des abréviations, variantes orthographiques, accents et tirets).
+    config:
+      meta:
+        quality:
+          primary_key: [film_country_budget_allocation_id]
+    description: "Dépliage du tableau country_funder de stg_cnc_films, normalisation des libellés de pays et rapprochement du film par visa CNC. Les UUID des pays et allocations sont dérivés des libellés et du couple film–pays."
     columns:
       - name: film_country_budget_allocation_id
-        description: "Identifiant unique de l'allocation budgétaire par pays (généré via CONCATENATE de movie_id et country_id)."
+        description: "UUID MD5 de la concaténation de film_id, d’un tiret et de country_id."
         tests:
           - not_null
           - unique
@@ -124,7 +133,12 @@ models:
           - not_null
       - name: budget_allocation
         description: "Part du budget du film attribuée à ce pays, exprimée en pourcentage (somme = 100 par film)."
+
   - name: int_fix_award_nomination
+    config:
+      meta:
+        quality:
+          primary_key: [award_nomination_id]
     description: "Table intermédiaire issue de stg_fix_award_nomination. Expose les corrections manuelles sur les nominations et récompenses, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: award_nomination_id
@@ -144,6 +158,10 @@ models:
         description: "Indique si la nomination a été remportée (true/false)."
 
   - name: int_fix_countries
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_countries. Expose les corrections manuelles sur le référentiel pays, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -155,6 +173,10 @@ models:
         description: "Nom du pays."
 
   - name: int_fix_credit_holders
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_credit_holders. Expose les corrections manuelles sur les personnes et entités créditées, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -176,6 +198,10 @@ models:
         description: "Date de naissance."
 
   - name: int_fix_festival_awards
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_festival_awards. Expose les corrections manuelles sur les récompenses de festivals, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -193,6 +219,10 @@ models:
         description: "Libellé de la récompense en français."
 
   - name: int_fix_festivals
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_festivals. Expose les corrections manuelles sur les festivals de cinéma, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -210,6 +240,10 @@ models:
         description: "Pays d'organisation du festival."
 
   - name: int_fix_film_country_budget_allocation
+    config:
+      meta:
+        quality:
+          primary_key: [film_country_budget_allocation_id]
     description: "Table intermédiaire issue de stg_fix_film_country_budget_allocation. Expose les corrections manuelles sur la répartition budgétaire par pays, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: film_country_budget_allocation_id
@@ -225,6 +259,10 @@ models:
         description: "Pourcentage ou montant du budget attribué à ce pays pour le film."
 
   - name: int_fix_film_credits
+    config:
+      meta:
+        quality:
+          primary_key: [film_id, role_id, credit_holder_id]
     description: "Table intermédiaire issue de stg_fix_film_credits. Expose les corrections manuelles sur les crédits des films, sans les métadonnées techniques. En cas de corrections multiples sur une même association (film_id, role_id, credit_holder_id), seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: film_id
@@ -241,6 +279,10 @@ models:
           - not_null
 
   - name: int_fix_roles
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_roles. Expose les corrections manuelles sur les rôles, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -256,6 +298,10 @@ models:
         description: "Nom inclusif du rôle pour harmonisation des données."
 
   - name: int_fix_film_genres
+    config:
+      meta:
+        quality:
+          primary_key: [film_id, genre_id]
     description: "Table intermédiaire issue de stg_fix_film_genres. Expose les corrections manuelles sur les associations film-genre, sans les métadonnées techniques. En cas de corrections multiples sur une même association (film_id, genre_id), seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: film_id
@@ -268,6 +314,10 @@ models:
           - not_null
 
   - name: int_fix_genres
+    config:
+      meta:
+        quality:
+          primary_key: [id]
     description: "Table intermédiaire issue de stg_fix_genres. Expose les corrections manuelles sur le référentiel des genres, sans les métadonnées techniques. En cas de corrections multiples sur un même id, seule la plus récente (order by updated_date DESC) est conservée."
     columns:
       - name: id
@@ -282,13 +332,89 @@ models:
     description: "Découpage et mapping des valeurs CNC distinctes, avec provenance payante/gratuite et conservation des tokens inconnus."
     columns:
       - name: broadcaster_type
+        description: "Provenance du diffuseur : paid pour PAYANT, free pour CLAIR dans la source CNC."
         tests:
           - accepted_values:
               arguments:
                 values: ['paid', 'free']
       - name: source_value
+        description: "Valeur source complète de PAYANT ou CLAIR avant découpage en diffuseurs."
         tests: [not_null]
       - name: token
+        description: "Élément extrait de la valeur source ; les noms composés reconnus restent regroupés."
         tests: [not_null]
       - name: broadcaster_name
+        description: "Libellé canonique du diffuseur reconnu, ou texte du token conservé si aucun alias ne correspond."
         tests: [not_null]
+      - name: is_recognized
+        description: "Vrai lorsqu’un alias du seed cnc_broadcaster_aliases correspond au token."
+      - name: is_excluded
+        description: "Vrai lorsque le seed exclut ce diffuseur de l’agrégation finale, notamment FranceÔ."
+
+  - name: int_credit_holders_genre
+    description: "Regroupement de la source de genres par full_name. ANY_VALUE retient une valeur par attribut sans arbitrage des conflits ; un nom partagé ne prouve pas une identité commune."
+    columns:
+      - name: full_name
+        description: "Nom complet utilisé comme clé de regroupement, sans normalisation ni résolution des homonymes."
+      - name: first_name
+        description: "Une valeur de prénom retenue par ANY_VALUE parmi les lignes partageant ce nom complet."
+      - name: last_name
+        description: "Une valeur de nom de famille retenue par ANY_VALUE parmi les lignes partageant ce nom complet."
+      - name: gender
+        description: "Une valeur de genre retenue par ANY_VALUE parmi les lignes partageant ce nom complet, sans arbitrage métier des conflits."
+      - name: cnc_movie_name
+        description: "Un titre de film retenu par ANY_VALUE parmi les lignes partageant ce nom complet."
+
+  - name: int_credit_holders_role
+    description: "Crédits de personnes et sociétés extraits des catégories Allociné, avec identifiants dérivés des noms et rôles. Le matching par identifiant Allociné ajoute film_id, nul sans correspondance."
+    columns:
+      - name: film_id
+        description: "Identifiant interne du film issu du matching des visas CNC ; peut être nul en absence de correspondance."
+      - name: type
+        description: "Nature du crédit : Individual pour une personne, Company pour une société."
+      - name: credit_holder_id
+        description: "UUID dérivé du nom complet pour une personne ou de company: suivi du nom légal pour une société ; ne constitue pas une résolution d’identité externe."
+      - name: full_name
+        description: "Nom complet relevé pour la personne créditée ; nul pour les crédits de sociétés."
+      - name: first_name
+        description: "Premier mot du nom complet source, utilisé comme prénom par le découpage provisoire des crédits Allociné."
+      - name: last_name
+        description: "Partie du nom complet située après son premier mot ; découpage provisoire, sans résolution des noms composés."
+      - name: legal_name
+        description: "Nom de la société créditée ; nul pour les crédits de personnes physiques."
+      - name: role_id
+        description: "UUID MD5 du libellé du rôle crédité, avant application des corrections de libellé."
+      - name: role
+        description: "Libellé du rôle crédité ; les catégories de personnes utilisent un rôle de repli lorsque le détail ne le précise pas."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+
+  - name: int_allocine_films
+    description: "Résultats Allociné réussis rapprochés du matching par visa CNC et identifiant Allociné. L’identifiant interne du film peut rester nul sans correspondance."
+    columns:
+      - name: film_id
+        description: "Identifiant interne du film issu du matching des visas CNC ; peut être nul en absence de correspondance."
+      - name: allocine_visa
+        description: "Visa indiqué sur Allociné, extrait des chiffres du texte source ; nul si ce texte ne contient aucun chiffre."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: allocine_name
+        description: "Titre relevé sur la fiche Allociné retenue."
+      - name: release_date
+        description: "Date de sortie issue du résultat Allociné, nulle si la collecte ne fournit pas de date exploitable."
+      - name: duration_mn
+        description: "Durée du film en minutes, convertie en entier depuis le résultat Allociné."
+
+  - name: int_film_genres
+    description: "Dépliage des genres Allociné, rapprochement par visa CNC et regroupement en catégories. Le genre et son UUID sont nuls pour un libellé non couvert ; aucune déduplication des associations n’est effectuée ici."
+    columns:
+      - name: film_id
+        description: "Identifiant interne du film issu du matching des visas CNC ; peut être nul en absence de correspondance."
+      - name: cnc_visa
+        description: "Visa d'exploitation CNC du film, utilisé pour rapprocher les sources."
+      - name: allocine_id
+        description: "Identifiant du film sur Allociné, distinct du visa CNC."
+      - name: genre_id
+        description: "UUID MD5 du libellé du genre regroupé ; nul lorsque le libellé Allociné ne possède pas de mapping."
+      - name: genre_name
+        description: "Libellé de la catégorie issue du mapping des genres Allociné ; nul pour un genre non couvert."
