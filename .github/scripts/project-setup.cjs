@@ -46,6 +46,11 @@ function restPages(endpoint) {
   }
 }
 
+// Les projets créés avant le renommage peuvent conserver leur titre initial.
+function isUntitled(title) {
+  return title === "@joeltex's untitled project" || title === "@ndretex's untitled project";
+}
+
 async function setup({apply = false} = {}) {
   const github = cliGithub();
   const read = () => github.graphql(`query($owner: String!) {
@@ -53,7 +58,7 @@ async function setup({apply = false} = {}) {
   }`, {owner: config.owner}).organization;
   const org = read();
   if (org.projectsV2.nodes.length === 100) throw new Error('Plus de 100 Projects : paginer avant toute modification');
-  const unused = org.projectsV2.nodes.filter(p => !p.closed && p.items.totalCount === 0 && p.title === "@ndretex's untitled project")
+  const unused = org.projectsV2.nodes.filter(p => !p.closed && p.items.totalCount === 0 && isUntitled(p.title))
     .sort((a, b) => a.number - b.number);
   const projects = [];
   for (const spec of config.projects) {
@@ -90,7 +95,7 @@ async function setup({apply = false} = {}) {
       ...(status.options.find(o => o.name === name)?.id ? {id: status.options.find(o => o.name === name).id} : {}),
       name, color: colors[i], description: ''
     }));
-    for (const extra of status.options.filter(o => !STATUSES.includes(o.name) && project.title !== "@ndretex's untitled project")) {
+    for (const extra of status.options.filter(o => !STATUSES.includes(o.name) && !isUntitled(project.title))) {
       options.push({id: extra.id, name: extra.name, color: 'GRAY', description: ''});
     }
     github.graphql(`mutation($id: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]) {
@@ -108,7 +113,7 @@ async function setup({apply = false} = {}) {
     for (const [name, layout, filter] of views) {
       let view = details.views.nodes.find(v => v.name === name);
       // Réutiliser la vue initiale uniquement sur les projets initialement vides et sans titre.
-      if (!view && name === 'Pilotage' && project.title === "@ndretex's untitled project") {
+      if (!view && name === 'Pilotage' && isUntitled(project.title)) {
         view = details.views.nodes[0];
       }
       if (!view) view = github.graphql(`mutation($project: ID!, $name: String!, $layout: ProjectV2ViewLayout!, $configuration: ProjectV2ViewConfigurationInput) {
