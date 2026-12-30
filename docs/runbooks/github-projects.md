@@ -1,7 +1,7 @@
 # Organiser les chantiers dans GitHub Projects
 
 **Owner:** Joel Teixeira
-**Dernière révision:** 2026-11-24
+**Dernière révision:** 2026-12-30
 **Status:** actif
 
 ## Retrouver le suivi
@@ -53,7 +53,7 @@ Le workflow demande une exécution toutes les quinze minutes ; GitHub peut retar
 
 ## Vérifier et relancer
 
-Prérequis local : Node.js 20 ou supérieur et GitHub CLI authentifié comme `ndretex`, avec le scope `project`. Les commandes ci-dessous ne nécessitent pas la clé privée de l’App.
+Prérequis local : Node.js 20 ou supérieur et GitHub CLI authentifié avec un compte habilité à gérer les Projects de l’organisation (par exemple `joeltex`), avec le scope `project`. Les commandes ci-dessous ne nécessitent pas la clé privée de l’App.
 
 ```bash
 node --test .github/scripts/issue-status.test.cjs .github/scripts/project-sync.test.cjs
@@ -81,3 +81,4 @@ Références : [automatiser Projects](https://docs.github.com/en/issues/planning
 | # | Date | Auteur | Observations |
 | --- | --- | --- | --- |
 | 1 | 2026-11-24 | Joel Teixeira | Deux chantiers transverses, historique, routage, statuts et installation de l’App dédiée. |
+| 2 | 2026-12-30 | Joel Teixeira | Actualisation du compte GitHub et prise en charge des anciens titres de projets vides. |
